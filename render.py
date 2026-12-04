@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""News-image 20261203 v5: Thursday 3 December 2026, the world in one image.
+"""News-image 20261203 v7: Thursday 3 December 2026, the world in one image.
 
 Renders the front page with PIL + real OFL fonts (Playfair Display for the
 serif masthead and headlines, Inter for numbers, labels and decks) and writes
@@ -413,31 +413,40 @@ def draw_stat_num(d, x, y, num, f, fill):
 
 
 def draw_numbers(d):
+    """The navy stat band, rebuilt from scratch for v7: six exactly
+    equal 150px cells, dividers exactly on the cell boundaries, ONE
+    shared number size for all six numbers (so every baseline is
+    identical), each number + superscript centered as ONE unit over
+    its own cell-centered label, superscripts all 11px bold gold at
+    the same +3px offset. Numbers are drawn as single strings so the
+    comma keeps Inter's natural tight kerning."""
     d.rectangle([0, 112, W, 158], fill=NAVY)
-    d.text((14, 120), "Thursday", font=sans(11, bold=True), fill=CREAMTX)
-    d.text((14, 133), "in numbers", font=sans(11, bold=True), fill=CREAMTX)
-    d.line([(122, 116), (122, 154)], fill=NAVY2)
+    # Left label block, vertically centered in the 112-158 band.
+    d.text((14, 122), "Thursday", font=sans(11, bold=True), fill=CREAMTX)
+    d.text((14, 135), "in numbers", font=sans(11, bold=True), fill=CREAMTX)
     cw = 150
+    # Dividers exactly on the cell boundaries, all the same span.
+    for dx in (124, 274, 424, 574, 724, 874):
+        d.line([(dx, 116), (dx, 154)], fill=NAVY2)
+    # One shared size: largest size that fits the widest number in
+    # cw - 24, used for ALL six numbers (identical baselines).
+    nf = sans(30, bold=True)
+    size = 30
+    while size > 22 and any(stat_num_width(num, nf) > cw - 24
+                            for num, _, _ in NUMBERS):
+        size -= 1
+        nf = font(SANS, size, wght=700, opsz=30)
+    sup = sans(11, bold=True)
+    cf = sans(10)
     for i, (num, cap, story) in enumerate(NUMBERS):
         x0 = 124 + i * cw
-        if i:
-            d.line([(x0, 116), (x0, 154)], fill=NAVY2)
-        # Fit by natural display width, then center the number +
-        # superscript as ONE unit over the cell-centered label.
-        nf = sans(30, bold=True)
-        size = 30
-        while size > 22 and stat_num_width(num, nf) > cw - 16:
-            size -= 1
-            nf = font(SANS, size, wght=700, opsz=30)
         nw = stat_num_width(num, nf)
-        sup = sans(11, bold=True)
         sw = tw(story, sup)
-        total = nw + 2 + sw
+        total = nw + 3 + sw
         x = x0 + (cw - total) // 2
-        draw_stat_num(d, x, 118, num, nf, CREAMTX)
-        d.text((x + nw + 2, 118), story, font=sup, fill=GOLD)
-        cf = sans(10)
-        d.text(((x0 + cw // 2 - tw(cap, cf) // 2), 145), cap, font=cf,
+        draw_stat_num(d, x, 117, num, nf, CREAMTX)
+        d.text((x + nw + 3, 117), story, font=sup, fill=GOLD)
+        d.text((x0 + (cw - tw(cap, cf)) // 2, 146), cap, font=cf,
                fill=CREAMTX)
 
 
@@ -590,40 +599,40 @@ def draw_heroes(d):
             scene) in enumerate(HEROES):
         x0 = 8 + i * 340
         x1 = x0 + 328
-        SCENES[scene](d, x0, 196, 328, 86)
+        SCENES[scene](d, x0, 196, 328, 76)
         bf = sans(16, bold=True)
         bw = int(tw(badge, bf)) + 14
         d.rectangle([x1 - bw, 200, x1, 220], fill=RED)
         d.text((x1 - bw + 7, 203), badge, font=bf, fill=CREAMTX)
-        d.rectangle([x0 + 6, 286, x0 + 20, 300], fill=RED)
+        d.rectangle([x0 + 6, 279, x0 + 20, 293], fill=RED)
         lab = str(no)
         lf = sans(11, bold=True)
-        d.text((x0 + 13 - tw(lab, lf) // 2, 287), lab, font=lf,
+        d.text((x0 + 13 - tw(lab, lf) // 2, 280), lab, font=lf,
                fill=CREAMTX)
-        draw_flag(d, x0 + 24, 287, 18, 12, FLAG[no])
+        draw_flag(d, x0 + 24, 280, 18, 12, FLAG[no])
         meta = "%s \u00b7 %s" % (HERO_PLACE[no], field)
-        d.text((x0 + 46, 287), meta, font=sans(11, bold=True),
+        d.text((x0 + 46, 280), meta, font=sans(11, bold=True),
                fill=FIELD_COLORS[field])
         tagword = "Confirmed" if tag == "C" else "Reported"
         tagc = CONF if tag == "C" else REPC
-        d.text((x1 - tw(tagword, sans(11)), 287), tagword, font=sans(11),
+        d.text((x1 - tw(tagword, sans(11)), 280), tagword, font=sans(11),
                fill=tagc)
         hf = serif(22, bold=True)
         lines = wrap_px(headline, hf, 316)[:2]
         for li, ln in enumerate(lines):
-            d.text((x0 + 6, 302 + li * 24), ln, font=hf, fill=INK)
-        d.text((x0 + 6, 352), d1, font=sans(12), fill=INK)
-        d.text((x0 + 6, 364), d2, font=sans(12), fill=INK)
+            d.text((x0 + 6, 294 + li * 24), ln, font=hf, fill=INK)
+        d.text((x0 + 6, 344), d1, font=sans(12), fill=INK)
+        d.text((x0 + 6, 356), d2, font=sans(12), fill=INK)
         # WHY is exactly one line (trimmed in HEROES) so the outlet sits
-        # at 387 with its bottom at ~398, clear of the 404 divider.
+        # at 379 with its bottom at ~390, clear of the 394 divider.
         why_lines = wrap_px("Why it matters: " + why, sans(11), 316)
         assert len(why_lines) == 1, "hero why wrapped: %r" % (why_lines,)
         pre = "Why it matters: "
-        d.text((x0 + 6, 376), pre, font=sans(11, bold=True), fill=RED)
-        d.text((x0 + 6 + tw(pre, sans(11, bold=True)), 376),
+        d.text((x0 + 6, 368), pre, font=sans(11, bold=True), fill=RED)
+        d.text((x0 + 6 + tw(pre, sans(11, bold=True)), 368),
                why_lines[0][len(pre):], font=sans(11), fill=INK)
-        d.text((x0 + 6, 387), outlet, font=sans(11), fill=INKSOFT)
-    d.line([(0, 404), (W, 404)], fill=HAIR)
+        d.text((x0 + 6, 379), outlet, font=sans(11), fill=INKSOFT)
+    d.line([(0, 394), (W, 394)], fill=HAIR)
 
 # ---------------------------------------------- medium mini-scenes
 def scene_jobless(d, sx, sy, w, h):
@@ -854,50 +863,50 @@ def draw_medium(img, d):
     for idx, (no, big, headline, field, region, tag, num, outlet) in enumerate(MEDIUM):
         col, row = idx % 5, idx // 5
         x0 = col * 206
-        y0 = 408 + row * 104
+        y0 = 398 + row * 110
         fc = FIELD_COLORS[field]
         sx, sy = x0 + 6, y0 + 4
-        # Mini-scenes are authored at 36px and squeezed to 26px so the
-        # card gains a second deck line AND the outlet clears the 509
-        # divider: text block ends at y0+99, divider at y0+101.
+        # Mini-scenes are authored at 36px and squeezed to 28px so the
+        # card gains a second deck line AND the outlet clears the row
+        # divider: outlet bottom ~y0+104, divider at y0+107.
         tmp = Image.new("RGB", (194, 36), PAPER)
         td = ImageDraw.Draw(tmp)
         MEDIUM_SCENES[no](td, 0, 0, 194, 36)
-        img.paste(tmp.resize((194, 26), Image.LANCZOS), (sx, sy))
+        img.paste(tmp.resize((194, 28), Image.LANCZOS), (sx, sy))
         bf = sans(15, bold=True)
         bw = int(tw(big, bf)) + 12
         d.rectangle([x0 + 200 - bw, sy + 4, x0 + 200, sy + 22], fill=fc)
         d.text((x0 + 200 - bw + 6, sy + 7), big, font=bf, fill=CREAMTX)
-        draw_flag(d, x0 + 6, y0 + 34, 14, 10, FLAG[no])
-        d.text((x0 + 24, y0 + 33), "%d \u00b7 %s" % (no, field),
+        draw_flag(d, x0 + 6, y0 + 36, 14, 10, FLAG[no])
+        d.text((x0 + 24, y0 + 35), "%d \u00b7 %s" % (no, field),
                font=sans(11, bold=True), fill=fc)
         tagword = "Confirmed" if tag == "C" else "Reported"
         tagc = CONF if tag == "C" else REPC
-        d.text((x0 + 200 - tw(tagword, sans(10)) - 6, y0 + 34), tagword,
+        d.text((x0 + 200 - tw(tagword, sans(10)) - 6, y0 + 36), tagword,
                font=sans(10), fill=tagc)
         hf = serif(14, bold=True)
         lines = wrap_px(headline, hf, 194)[:2]
         for li, ln in enumerate(lines):
-            d.text((x0 + 6, y0 + 46 + li * 14), ln, font=hf, fill=INK)
+            d.text((x0 + 6, y0 + 49 + li * 14), ln, font=hf, fill=INK)
         ex = EXPLAIN[no]
         ef = fit(ex, sans(10), 194, 8, SANS, wght=400, opsz="auto")
         assert tw(ex, ef) <= 194, "explain too long: %r" % (ex,)
-        d.text((x0 + 6, y0 + 74), ex, font=ef, fill=INK)
+        d.text((x0 + 6, y0 + 79), ex, font=ef, fill=INK)
         of = sans(10)
         ow = tw(outlet, of)
         nf = fit(num, sans(11, bold=True), 194 - ow - 20, 9, SANS,
                  wght=700, opsz="auto")
         nw = tw(num, nf)
-        d.text((x0 + 6, y0 + 85), num, font=nf, fill=RED)
+        d.text((x0 + 6, y0 + 90), num, font=nf, fill=RED)
         gap = (x0 + 200 - ow - 6) - (x0 + 6 + nw)
         if gap >= 8:
             dot = "\u00b7"
-            d.text((x0 + 6 + nw + (gap - tw(dot, of)) // 2, y0 + 86),
+            d.text((x0 + 6 + nw + (gap - tw(dot, of)) // 2, y0 + 91),
                    dot, font=of, fill=INKSOFT)
-        d.text((x0 + 200 - ow - 6, y0 + 86), outlet, font=of, fill=INKSOFT)
+        d.text((x0 + 200 - ow - 6, y0 + 91), outlet, font=of, fill=INKSOFT)
     for gx in (203, 409, 615, 821):
-        d.line([(gx, 408), (gx, 612)], fill=HAIR)
-    d.line([(0, 509), (W, 509)], fill=HAIR)
+        d.line([(gx, 398), (gx, 616)], fill=HAIR)
+    d.line([(0, 505), (W, 505)], fill=HAIR)
 
 
 def draw_fields_line(d):
