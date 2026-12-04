@@ -31,8 +31,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 PAPER   = (246, 241, 227)   # bright cream newsprint
 PAPER2  = (238, 231, 210)   # slightly deeper cream
 SKY     = (216, 232, 246)   # sky tint: header + heroes band
-SAND    = (242, 229, 198)   # warm sand: medium cards band + ALSO band
+SAND    = (242, 229, 198)   # warm sand: medium cards band
 SEA     = (205, 231, 220)   # pale sea tint: map band
+LILAC   = (222, 213, 238)   # pale lilac: ALSO band (v9 color fix)
 SAGE    = (138, 184, 158)   # flat continent colour on the sea tint
 INK     = (25, 21, 18)      # near-black ink
 INKSOFT = (74, 68, 60)      # secondary ink
@@ -1179,11 +1180,11 @@ def main():
     _sweep()
     img = Image.new("RGB", (W, H), PAPER)
     d = ImageDraw.Draw(img)
-    # Tinted section bands: sky heroes, sand medium + ALSO, sea map.
+    # Tinted section bands: sky heroes, sand medium, sea map, lilac ALSO.
     d.rectangle([0, 194, W, 412], fill=SKY)
     d.rectangle([0, 414, W, 670], fill=SAND)
     d.rectangle([0, 672, W, 798], fill=SEA)
-    d.rectangle([0, 800, W, 948], fill=SAND)
+    d.rectangle([0, 800, W, 948], fill=LILAC)
     draw_header(d)
     draw_numbers(d)
     draw_utc(d)
