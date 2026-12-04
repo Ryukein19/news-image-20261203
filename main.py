@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
-"""News-image 20261203 v2: Thursday 3 December 2026, the world in one image.
+"""News-image 20261203 v3: Thursday 3 December 2026, the world in one image.
 
 Pure standard library. Draws a 1024x1024 front page: date masthead, THURSDAY
 IN NUMBERS strip, UTC strip, 3 hero cards with drawn scenes, 10 medium cards
-with pictograms and big numbers, 35 one-liner briefs (48 stories, 10 regions,
-13 fields), dotted world map with numbered pins, compact DATE CHECK. Writes
-/output/entry.png. Deterministic: no clock, no randomness, no network.
+with drawn mini-scenes and big-number badges, 35 one-liner briefs (48 stories,
+10 regions, 13 fields), dotted world map with numbered pins, compact DATE
+CHECK. All lettering is a hand-built vector stroke font (smooth lines, no
+bitmap pixels). Writes /output/entry.png. Deterministic: no clock, no
+randomness, no network.
 """
 import os
 import struct
@@ -45,71 +47,86 @@ REGION_COLORS = {
     "SPACE/GLOBAL": SLATE,
 }
 
-# ------------------------------------------------- 5x7 bitmap font (own work)
-# Each glyph: 7 rows, each row a 5-bit value (bit 4 = leftmost pixel).
-# Uppercase + digits + punctuation only; all page text is uppercased.
-F = {
-    "A": (0x0E, 0x11, 0x11, 0x1F, 0x11, 0x11, 0x11),
-    "B": (0x1E, 0x11, 0x11, 0x1E, 0x11, 0x11, 0x1E),
-    "C": (0x0E, 0x11, 0x10, 0x10, 0x10, 0x11, 0x0E),
-    "D": (0x1E, 0x11, 0x11, 0x11, 0x11, 0x11, 0x1E),
-    "E": (0x1F, 0x10, 0x10, 0x1E, 0x10, 0x10, 0x1F),
-    "F": (0x1F, 0x10, 0x10, 0x1E, 0x10, 0x10, 0x10),
-    "G": (0x0E, 0x11, 0x10, 0x17, 0x11, 0x11, 0x0F),
-    "H": (0x11, 0x11, 0x11, 0x1F, 0x11, 0x11, 0x11),
-    "I": (0x0E, 0x04, 0x04, 0x04, 0x04, 0x04, 0x0E),
-    "J": (0x07, 0x02, 0x02, 0x02, 0x02, 0x12, 0x0C),
-    "K": (0x11, 0x12, 0x14, 0x18, 0x14, 0x12, 0x11),
-    "L": (0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x1F),
-    "M": (0x11, 0x1B, 0x15, 0x15, 0x11, 0x11, 0x11),
-    "N": (0x11, 0x19, 0x15, 0x13, 0x11, 0x11, 0x11),
-    "O": (0x0E, 0x11, 0x11, 0x11, 0x11, 0x11, 0x0E),
-    "P": (0x1E, 0x11, 0x11, 0x1E, 0x10, 0x10, 0x10),
-    "Q": (0x0E, 0x11, 0x11, 0x11, 0x15, 0x12, 0x0D),
-    "R": (0x1E, 0x11, 0x11, 0x1E, 0x14, 0x12, 0x11),
-    "S": (0x0F, 0x10, 0x10, 0x0E, 0x01, 0x01, 0x1E),
-    "T": (0x1F, 0x04, 0x04, 0x04, 0x04, 0x04, 0x04),
-    "U": (0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x0E),
-    "V": (0x11, 0x11, 0x11, 0x11, 0x11, 0x0A, 0x04),
-    "W": (0x11, 0x11, 0x11, 0x15, 0x15, 0x15, 0x0A),
-    "X": (0x11, 0x11, 0x0A, 0x04, 0x0A, 0x11, 0x11),
-    "Y": (0x11, 0x11, 0x0A, 0x04, 0x04, 0x04, 0x04),
-    "Z": (0x1F, 0x01, 0x02, 0x04, 0x08, 0x10, 0x1F),
-    "0": (0x0E, 0x11, 0x13, 0x15, 0x19, 0x11, 0x0E),
-    "1": (0x04, 0x0C, 0x04, 0x04, 0x04, 0x04, 0x0E),
-    "2": (0x0E, 0x11, 0x01, 0x06, 0x08, 0x10, 0x1F),
-    "3": (0x1F, 0x02, 0x04, 0x02, 0x01, 0x11, 0x0E),
-    "4": (0x02, 0x06, 0x0A, 0x12, 0x1F, 0x02, 0x02),
-    "5": (0x1F, 0x10, 0x1E, 0x01, 0x01, 0x11, 0x0E),
-    "6": (0x06, 0x08, 0x10, 0x1E, 0x11, 0x11, 0x0E),
-    "7": (0x1F, 0x01, 0x02, 0x04, 0x08, 0x08, 0x08),
-    "8": (0x0E, 0x11, 0x11, 0x0E, 0x11, 0x11, 0x0E),
-    "9": (0x0E, 0x11, 0x11, 0x0F, 0x01, 0x02, 0x0C),
-    " ": (0, 0, 0, 0, 0, 0, 0),
-    ".": (0, 0, 0, 0, 0, 0x0C, 0x0C),
-    ",": (0, 0, 0, 0, 0x0C, 0x04, 0x08),
-    "-": (0, 0, 0, 0x0E, 0, 0, 0),
-    "+": (0, 0x04, 0x04, 0x0E, 0x04, 0x04, 0),
-    "%": (0x19, 0x1A, 0x02, 0x04, 0x08, 0x0B, 0x13),
-    "$": (0x04, 0x0F, 0x14, 0x0E, 0x05, 0x1E, 0x04),
-    "/": (0x01, 0x02, 0x02, 0x04, 0x08, 0x08, 0x10),
-    "(": (0x02, 0x04, 0x08, 0x08, 0x08, 0x04, 0x02),
-    ")": (0x08, 0x04, 0x02, 0x02, 0x02, 0x04, 0x08),
-    "!": (0x04, 0x04, 0x04, 0x04, 0x04, 0, 0x04),
-    "?": (0x0E, 0x11, 0x01, 0x06, 0x04, 0, 0x04),
-    ";": (0, 0x0C, 0, 0, 0x0C, 0x04, 0x08),
-    ":": (0, 0x0C, 0, 0, 0x0C, 0, 0),
-    "&": (0x0C, 0x12, 0x14, 0x08, 0x15, 0x12, 0x0D),
-    "=": (0, 0, 0x0E, 0, 0x0E, 0, 0),
-    "*": (0, 0x15, 0x0E, 0x15, 0, 0, 0),
-    "\u00b7": (0, 0, 0x0E, 0x0E, 0x0E, 0, 0),   # middle dot
-    "\u00b0": (0x0C, 0x12, 0x12, 0x0C, 0, 0, 0),  # degree
-    "\u2191": (0x04, 0x0E, 0x15, 0x04, 0x04, 0x04, 0x04),  # up arrow
-    "\u2193": (0x04, 0x04, 0x04, 0x04, 0x15, 0x0E, 0x04),  # down arrow
-    "<": (0, 0x02, 0x04, 0x08, 0x04, 0x02, 0),
-    "\u2192": (0x00, 0x04, 0x02, 0x1F, 0x02, 0x04, 0x00),  # right arrow
-    "'": (0x04, 0x04, 0x08, 0, 0, 0, 0),
+# ------------------------------------------- vector stroke font (own work)
+# Each glyph: strokes on a 5-wide x 7-tall grid (x 0..4, y 0..6, origin
+# top-left). A stroke is "xy-xy-..." points. Same cell metrics as the old
+# bitmap face (advance 6 units, height 7 units), so every layout call is
+# unchanged — but diagonals and curves now draw as smooth lines instead
+# of stepped blocks, which is what makes the lettering look like type.
+# Every glyph below was hand-drawn for this page; no published font data.
+V = {
+    "A": ("06-20", "46-20", "13-33"),
+    "B": ("00-06", "00-30-41-32-02", "02-32-43-35-16-06"),
+    "C": ("40-30-10-01-02-05-06-16-36-46",),
+    "D": ("00-06", "00-30-41-45-36-16-06"),
+    "E": ("00-06", "00-40", "03-33", "06-46"),
+    "F": ("00-06", "00-40", "03-33"),
+    "G": ("40-30-10-01-02-05-06-16-36-46", "24-44-46"),
+    "H": ("00-06", "40-46", "03-43"),
+    "I": ("00-40", "20-26", "06-46"),
+    "J": ("10-40", "30-36-16"),
+    "K": ("00-06", "40-23", "23-46"),
+    "L": ("00-06", "06-46"),
+    "M": ("00-06", "00-22-40", "40-46"),
+    "N": ("00-06", "00-46", "40-46"),
+    "O": ("10-30-41-45-36-16-05-01-10",),
+    "P": ("00-06", "00-30-41-32-02"),
+    "Q": ("10-30-41-45-36-16-05-01-10", "34-46"),
+    "R": ("00-06", "00-30-41-32-02", "23-46"),
+    "S": ("41-31-11-02-03-13-33-43-44-35-16-06",),
+    "T": ("00-40", "20-26"),
+    "U": ("00-06-16-36-46-40",),
+    "V": ("00-26-40",),
+    "W": ("00-16-22-36-40",),
+    "X": ("00-44", "40-04"),
+    "Y": ("00-22-40", "22-26"),
+    "Z": ("00-40", "40-06", "06-46"),
+    "0": ("10-30-41-45-36-16-05-01-10", "04-40"),
+    "1": ("12-22", "22-26", "06-46"),
+    "2": ("01-10-30-41-42-24-06-46",),
+    "3": ("01-31-42-33-22", "22-32-43-35-16-06"),
+    "4": ("30-03", "03-43", "32-36"),
+    "5": ("40-00-02-32-43-35-16-06",),
+    "6": ("31-11-02-05-16-36-44-43-32-12",),
+    "7": ("00-40", "40-26"),
+    "8": ("11-31-41-32-22-12-01-11", "13-33-43-45-35-15-03-13"),
+    "9": ("11-31-41-42-33-23-13-03", "43-46"),
+    " ": (),
+    ".": ("26-36",),
+    ",": ("25-35", "25-16"),
+    "-": ("03-43",),
+    "+": ("21-25", "03-43"),
+    "%": ("00-10-11-01-00", "33-43-44-34-33", "40-04"),
+    "$": ("41-31-11-02-03-13-33-43-44-35-16-06", "20-26"),
+    "/": ("04-40",),
+    "(": ("31-12-15-36",),
+    ")": ("13-32-35-16",),
+    "!": ("22-25", "26-36"),
+    "?": ("10-30-41-32-23", "26-36"),
+    ";": ("21-31", "25-35", "25-16"),
+    ":": ("21-31", "24-34"),
+    "&": ("31-11-02-13-24-34-43-32-22-11", "13-44"),
+    "=": ("02-42", "04-44"),
+    "*": ("21-25", "01-45", "41-05"),
+    "·": ("22-32",),
+    "°": ("11-31-32-12-11",),
+    "↑": ("02-20-42", "22-26"),
+    "↓": ("04-26-44", "20-24"),
+    "<": ("41-23-45",),
+    "→": ("03-43", "32-43-34"),
+    "'": ("22-11",),
 }
+
+
+def _strokes(glyph):
+    out = []
+    for s in glyph:
+        pts = [(int(tok[0]), int(tok[1])) for tok in s.split("-")]
+        out.append(pts)
+    return out
+
+
+V2 = {ch: _strokes(g) for ch, g in V.items()}
 
 # ---------------------------------------------------------------- raster
 buf = bytearray(W * H * 3)
@@ -205,27 +222,39 @@ def ellipse(cx, cy, rx, ry, c):
 
 # ------------------------------------------------------------------- text
 def text_w(s, scale):
-    return sum((6 if ch != " " else 6) for ch in s) * scale - scale
+    # advance 6 units per character, same as the stroke face's cell
+    return len(s) * 6 * scale - scale
+
+
+def _pen_line(x0, y0, x1, y1, c, w):
+    # Bresenham line; each step paints a w x w square (pen extends
+    # right/down, so ink stays inside the glyph's 6x7 cell)
+    dx = abs(x1 - x0); dy = -abs(y1 - y0)
+    sx = 1 if x0 < x1 else -1; sy = 1 if y0 < y1 else -1
+    err = dx + dy
+    while True:
+        fill_rect(x0, y0, x0 + w, y0 + w, c)
+        if x0 == x1 and y0 == y1:
+            break
+        e2 = 2 * err
+        if e2 >= dy:
+            err += dy; x0 += sx
+        if e2 <= dx:
+            err += dx; y0 += sy
 
 
 def draw_text(x, y, s, scale, c, bold=False):
     s = s.upper()
     cx = x
+    w = scale + 1 if bold else scale
     for ch in s:
-        g = F.get(ch)
-        if g is None:
-            cx += 6 * scale
-            continue
-        for row in range(7):
-            bits = g[row]
-            for col in range(5):
-                if bits & (1 << (4 - col)):
-                    fill_rect(cx + col * scale, y + row * scale,
-                              cx + (col + 1) * scale, y + (row + 1) * scale, c)
-                    if bold:
-                        fill_rect(cx + col * scale + 1, y + row * scale,
-                                  cx + (col + 1) * scale + 1,
-                                  y + (row + 1) * scale, c)
+        g = V2.get(ch)
+        if g:
+            for pts in g:
+                for i in range(len(pts) - 1):
+                    (ax, ay), (bx, by) = pts[i], pts[i + 1]
+                    _pen_line(cx + ax * scale, y + ay * scale,
+                              cx + bx * scale, y + by * scale, c, w)
         cx += 6 * scale
     return cx
 
@@ -859,23 +888,169 @@ def draw_heroes():
     hline(0, W, 368, HAIR)
 
 
+# ---------------------------------------------- medium mini-scenes (own work)
+# Each scene draws inside (sx, sy, w, h) = a 194x36 panel; bold shapes only,
+# key action kept left/centre so the big-number badge (top-right) never
+# covers it. R2-style: the scene carries the story, the badge the number.
+def scene_jobless(sx, sy, w, h):
+    fill_rect(sx, sy, sx + w, sy + h, PAPER2)
+    base = sy + h - 6
+    for i, bh in enumerate((28, 24, 20, 16, 12)):
+        bx = sx + 14 + i * 22
+        fill_rect(bx, base - bh, bx + 16, base,
+                  NAVY if i % 2 == 0 else (90, 110, 140))
+    line(sx + 10, sy + 6, sx + 120, sy + 30, RED)
+    fill_poly([(sx + 120, sy + 30), (sx + 112, sy + 28),
+               (sx + 118, sy + 36)], RED)
+
+
+def scene_chips(sx, sy, w, h):
+    fill_rect(sx, sy, sx + w, sy + h, NAVY2)
+    cx, cy = sx + 34, sy + 18
+    fill_rect(cx - 14, cy - 11, cx + 14, cy + 11, GOLD)
+    fill_rect(cx - 6, cy - 4, cx + 6, cy + 4, NAVY2)
+    for px_ in (-10, 0, 10):
+        hline(cx + px_ - 2, cx + px_ + 2, cy - 14, GOLD)
+        hline(cx + px_ - 2, cx + px_ + 2, cy + 13, GOLD)
+        vline(cx - 17, cy + px_ - 2, cy + px_ + 2, GOLD)
+        vline(cx + 16, cy + px_ - 2, cy + px_ + 2, GOLD)
+    for ty in (sy + 8, sy + 18, sy + 28):
+        hline(cx + 20, sx + w - 14, ty, (120, 150, 180))
+        disc(sx + w - 12, ty, 2, (120, 150, 180))
+
+
+def scene_firms(sx, sy, w, h):
+    fill_rect(sx, sy, sx + w, sy + h, SLATE)
+    px0, py0 = sx + 16, sy + 4
+    ring(px0 + 12, py0 + 8, 8, GOLD)
+    fill_rect(px0 + 4, py0 + 8, px0 + 20, py0 + 14, SLATE)
+    fill_rect(px0, py0 + 8, px0 + 24, py0 + 26, GOLD)
+    disc(px0 + 12, py0 + 15, 2, SLATE)
+    vline(px0 + 12, py0 + 15, py0 + 22, SLATE)
+    fill_poly([(sx + 96, sy + 6), (sx + 124, sy + 6), (sx + 124, sy + 20),
+               (sx + 110, sy + 32), (sx + 96, sy + 20)], PAPER2)
+    line(sx + 102, sy + 18, sx + 107, sy + 24, GREEN)
+    line(sx + 107, sy + 24, sx + 118, sy + 12, GREEN)
+
+
+def scene_tanker(sx, sy, w, h):
+    fill_rect(sx, sy, sx + w, sy + h, (176, 208, 224))
+    fill_rect(sx, sy + 22, sx + w, sy + h, (40, 90, 130))
+    fill_poly([(sx + 30, sy + 22), (sx + 110, sy + 22), (sx + 100, sy + 32),
+               (sx + 40, sy + 32)], (60, 60, 66))
+    fill_rect(sx + 58, sy + 12, sx + 82, sy + 22, (200, 60, 40))
+    disc(sx + 150, sy + 16, 7, INK)
+    for (dx, dy) in ((0, -10), (7, -7), (10, 0), (7, 7), (0, 10),
+                     (-7, 7), (-10, 0), (-7, -7)):
+        line(sx + 150, sy + 16, sx + 150 + dx, sy + 16 + dy, INK)
+    disc(sx + 70, sy + 10, 5, ORANGE)
+    disc(sx + 70, sy + 10, 3, RED)
+
+
+def scene_india(sx, sy, w, h):
+    fill_rect(sx, sy, sx + w, sy + h, (245, 222, 178))
+    cx, cy = sx + 70, sy + 34
+    for (dx, dy) in ((-26, 0), (-24, -8), (-19, -15), (-13, -20),
+                     (-7, -24), (0, -26), (7, -24), (13, -20), (19, -15),
+                     (24, -8), (26, 0)):
+        disc(cx + dx, cy + dy, 3, NAVY)
+    for (dx, dy) in ((-18, 0), (-16, -6), (-12, -11), (-6, -15),
+                     (0, -18), (6, -15), (12, -11), (16, -6), (18, 0)):
+        disc(cx + dx, cy + dy, 3, GOLD)
+    fill_rect(cx - 8, cy - 2, cx + 8, cy + 2, RED)
+
+
+def scene_clipper(sx, sy, w, h):
+    fill_rect(sx, sy, sx + w, sy + h, NAVY2)
+    for (dx, dy) in ((10, 6), (40, 10), (90, 5), (130, 12), (170, 7),
+                     (30, 26), (150, 28)):
+        disc(sx + dx, sy + dy, 1, CREAMTX)
+    disc(sx + 152, sy + 18, 13, TEAL)
+    disc(sx + 152, sy + 18, 10, (60, 140, 130))
+    disc(sx + 148, sy + 14, 3, CREAMTX)
+    fill_rect(sx + 30, sy + 12, sx + 54, sy + 22, CREAMTX)
+    fill_rect(sx + 14, sy + 14, sx + 30, sy + 20, GOLD)
+    fill_rect(sx + 54, sy + 14, sx + 70, sy + 20, GOLD)
+    line(sx + 42, sy + 12, sx + 42, sy + 8, CREAMTX)
+
+
+def scene_nepal(sx, sy, w, h):
+    fill_rect(sx, sy, sx + w, sy + h, (170, 190, 205))
+    for i in range(10):
+        rx = sx + 8 + (i * 29) % (w - 16)
+        ry = sy + 2 + (i * 17) % 14
+        line(rx, ry, rx - 3, ry + 7, (235, 240, 244))
+    fill_poly([(sx + 8, sy + 36), (sx + 50, sy + 8), (sx + 92, sy + 36)],
+              (90, 96, 110))
+    fill_poly([(sx + 70, sy + 36), (sx + 120, sy + 14), (sx + 170, sy + 36)],
+              (120, 126, 140))
+    fill_poly([(sx + 42, sy + 16), (sx + 50, sy + 8), (sx + 58, sy + 16)],
+              PAPER)
+
+
+def scene_quake(sx, sy, w, h):
+    fill_rect(sx, sy, sx + w, sy + h, PAPER2)
+    fill_rect(sx, sy + 26, sx + w, sy + h, (190, 170, 130))
+    line(sx + 20, sy + 26, sx + 40, sy + 31, INK)
+    line(sx + 40, sy + 31, sx + 60, sy + 28, INK)
+    line(sx + 60, sy + 28, sx + 80, sy + 33, INK)
+    pts = [(sx + 8, sy + 14), (sx + 26, sy + 14), (sx + 34, sy + 4),
+           (sx + 42, sy + 24), (sx + 50, sy + 14), (sx + 70, sy + 14),
+           (sx + 78, sy + 6), (sx + 86, sy + 22), (sx + 94, sy + 14),
+           (sx + 120, sy + 14), (sx + 128, sy + 4), (sx + 136, sy + 24),
+           (sx + 144, sy + 14), (sx + 186, sy + 14)]
+    for i in range(len(pts) - 1):
+        line(pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1], RED)
+
+
+def scene_brazil(sx, sy, w, h):
+    fill_rect(sx, sy, sx + w, sy + h, (0, 130, 60))
+    fill_poly([(sx + w // 2, sy + 4), (sx + w - 8, sy + 18),
+               (sx + w // 2, sy + 32), (sx + 8, sy + 18)], (245, 210, 40))
+    disc(sx + w // 2, sy + 18, 8, (20, 60, 160))
+
+
+def scene_riyadh(sx, sy, w, h):
+    fill_rect(sx, sy, sx + w, sy + h, (220, 190, 160))
+    fill_rect(sx + 30, sy + 6, sx + 58, sy + 36, (70, 70, 82))
+    for wy in range(sy + 10, sy + 34, 6):
+        for wx in (sx + 34, sx + 44, sx + 52):
+            fill_rect(wx, wy, wx + 4, wy + 3, (250, 220, 120))
+    disc(sx + 44, sy + 4, 5, ORANGE)
+    disc(sx + 44, sy + 4, 3, RED)
+    for (dx, dy) in ((90, 8), (110, 16), (130, 10), (150, 22), (170, 14)):
+        disc(sx + dx, sy + dy, 2, INK)
+
+
+MEDIUM_SCENES = {
+    4: scene_jobless, 5: scene_chips, 6: scene_firms, 7: scene_tanker,
+    8: scene_india, 9: scene_clipper, 10: scene_nepal, 11: scene_quake,
+    12: scene_brazil, 13: scene_riyadh,
+}
+
+
 def draw_medium():
     for idx, (no, big, headline, field, region, tag, num, outlet) in enumerate(MEDIUM):
         col, row = idx % 5, idx // 5
         x0 = col * 206
         y0 = 372 + row * 96
         fc = FIELD_COLORS[field]
-        draw_icon(field, x0 + 6, y0 + 6, fc)
-        draw_text(x0 + 26, y0 + 8, big, 2, INK, bold=True)
-        draw_text(x0 + 6, y0 + 28, field, 1, fc, bold=True)
+        # mini-scene panel, 194 x 36, with the big number as a badge
+        sx, sy = x0 + 6, y0 + 4
+        MEDIUM_SCENES[no](sx, sy, 194, 36)
+        bw = text_w(big, 2) + 12
+        fill_rect(x0 + 200 - bw, sy + 4, x0 + 200, sy + 22, fc)
+        draw_text(x0 + 200 - bw + 6, sy + 8, big, 2, CREAMTX, bold=True)
+        # field + tag
+        draw_text(x0 + 6, y0 + 46, field, 1, fc, bold=True)
         tagword = "CONFIRMED" if tag == "C" else "REPORTED"
         tagc = CONF if tag == "C" else REPC
-        draw_text(x0 + 200 - text_w(tagword, 1) - 6, y0 + 28, tagword, 1, tagc)
+        draw_text(x0 + 200 - text_w(tagword, 1) - 6, y0 + 46, tagword, 1, tagc)
         lines = wrap(headline, 31)[:2]
         for li, ln in enumerate(lines):
-            draw_text(x0 + 6, y0 + 40 + li * 9, ln, 1, INK)
-        draw_text(x0 + 6, y0 + 62, num, 1, RED, bold=True)
-        draw_text(x0 + 6, y0 + 74, outlet, 1, INKSOFT)
+            draw_text(x0 + 6, y0 + 56 + li * 9, ln, 1, INK)
+        draw_text(x0 + 6, y0 + 76, num, 1, RED, bold=True)
+        draw_text(x0 + 6, y0 + 85, outlet, 1, INKSOFT)
     for gx in (203, 409, 615, 821):
         vline(gx, 372, 564, HAIR)
     hline(0, W, 465, HAIR)
@@ -922,7 +1097,50 @@ def draw_footer():
     draw_text(W - 12 - text_w(right, 1), 1010, right, 1, INKSOFT)
 
 
+def _check_charset():
+    # every character the page can print must have a stroke glyph;
+    # fail loudly here instead of silently dropping letters in the image
+    seen = set()
+
+    def add(s):
+        seen.update(s.upper())
+
+    for num, cap, _st in NUMBERS:
+        add(num); add(cap)
+    add(MARKETS_LINE)
+    for _h, label, _st in UTC_EVENTS:
+        add(label)
+    for name, _c, _ll in REGIONS:
+        add(name)
+    for name, _c in FIELDS:
+        add(name)
+    for v in HERO_PLACE.values():
+        add(v)
+    for row in HEROES + MEDIUM + BRIEFS:
+        for v in row:
+            if isinstance(v, str):
+                add(v)
+    add(DATECHECK_L1); add(DATECHECK_L2); add(SOURCES)
+    for s in ("THE WORLD IN ONE IMAGE",
+              "48 STORIES \u00b7 10 REGIONS \u00b7 13 FIELDS",
+              "THURSDAY 3 DECEMBER 2026",
+              "KYIV MALL HIT \u00b7 INDIA VOTES 850 SEATS \u00b7 BITCOIN CRASHES \u00b7 GAZA TENTS FLOOD",
+              "THE DAY IN ONE SENTENCE: A MALL BURNS IN KYIV, BITCOIN CRASHES, AND NOVEMBER TOPS 2\u00b0C.",
+              "THURSDAY", "IN NUMBERS", "THE DAY IN UTC", "WHERE IT HAPPENED",
+              "10 REGIONS", "PINS = STORY NOS. \u00b7 2 + 9 ARE GLOBAL / SPACE",
+              "ALSO ON THURSDAY 3 DECEMBER \u00b7 35 MORE STORIES",
+              "DATE CHECK  -  WHAT IS NOT 3 DECEMBER",
+              "48 STORIES \u00b7 10 REGIONS \u00b7 13 FIELDS \u00b7 26 CONFIRMED \u00b7 22 REPORTED \u00b7 ALL NUMBERS AS REPORTED 3 DEC 2026",
+              "EVERY SCENE DRAWN IN PURE PYTHON \u00b7 NO PHOTOS \u00b7 STDLIB ONLY",
+              "CONFIRMED", "REPORTED", "WHY IT MATTERS:", "FIELDS: ",
+              "STORY", "STORIES"):
+        add(s)
+    missing = sorted(ch for ch in seen if ch not in V)
+    assert not missing, "missing glyphs: %r" % (missing,)
+
+
 def main():
+    _check_charset()
     fill_rect(0, 0, W, H, PAPER)
     draw_header()
     draw_numbers()
