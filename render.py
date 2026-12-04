@@ -207,12 +207,12 @@ MARKETS_LINE = ("Markets 3 Dec close: BTC $52,530 \u2193 11.94%  \u00b7  "
                 "Gold $3,770.70 \u2191 2.48%  \u00b7  Brent $92.79 \u2193 2.66%")
 
 UTC_EVENTS = [
-    (2.0, "02:00 Overnight \u00b7 Riyadh debris", "13"),
-    (6.0, "06:00 Morning \u00b7 Kyiv mall hit", "1"),
+    (3.3, "03:18 Overnight \u00b7 Papua toll 10", "14"),
+    (5.55, "05:33 Overnight \u00b7 NBA roundup", "48"),
     (13.0, "13:00 BTC < $52,000", "2"),
     (15.0, "15:00 Huang testifies", "5"),
     (20.23, "20:14 Europa flyby", "9"),
-    (22.0, "Eve Kyiv toll 6", "1"),
+    (22.0, "Eve \u00b7 Riyadh debris", "13"),
 ]
 
 REGIONS = [
@@ -277,7 +277,7 @@ MEDIUM = [
      "N. America", "C", "Lowest since 1969", "Labor Dept \u00b7 AP"),
     (5, "AI chips", "Huang: Nvidia chips smuggled to China", "Tech/AI",
      "N. America", "C", "Records back to 2023", "AP \u00b7 Reuters"),
-    (6, "8 firms", "NSA + 8 tech giants: go post-quantum", "Tech/AI",
+    (6, "8 firms", "NSA + 8 tech giants must go post-quantum", "Tech/AI",
      "N. America", "C", "AI cracks old maths", "BBC \u00b7 NSA"),
     (7, "Sea mine", "Tanker hits mine leaving Hormuz", "War",
      "Middle East", "C", "1 tanker ablaze", "Reuters"),
@@ -287,8 +287,8 @@ MEDIUM = [
      "Space/Global", "C", "20:14 UTC \u00b7 Flyby done", "NASA \u00b7 AP"),
     (10, "3,915", "Nepal: 3,915 flood-missing declared dead", "Disaster",
      "S. Asia", "C", "Toll 5,366 \u00b7 3,292 + 623", "BBC \u00b7 AP"),
-    (11, "M5.3", "M5.3 quake rattles Australia\u2019s coast", "Disaster",
-     "Oceania", "C", "Off Mackay \u00b7 No tsunami", "Geoscience Aus"),
+    (11, "M5.3", "M5.3 quake off Mackay", "Disaster",
+     "Oceania", "C", "No tsunami", "Geoscience Australia"),
     (12, "EC 142", "Brazil enacts security amendment", "Law",
      "S. America", "C", "Gangs + militias targeted", "Ag. Brasil \u00b7 UPI"),
     (13, "4 hurt", "Houthi debris hits Riyadh tower", "War",
@@ -331,13 +331,13 @@ BRIEFS = [
     ("US cuts Pakistani bank off dollars", "Politics", "S. Asia", "C", ""),
     ("Indonesia to cut state firms 1,000 to 70", "Markets", "SE Asia", "C", ""),
     ("Rupiah 18,421 \u00b7 Antam gold 2,505,000", "Markets", "SE Asia", "R", ""),
-    ("NASA launches Bridgerna AI model", "Health", "Space/Global", "R", ""),
+    ("NASA launches BridgeRNA AI model", "Health", "Space/Global", "R", ""),
     ("Farm output +62%, 645M still hungry", "Climate", "Space/Global", "R", ""),
     ("Cyclone Xavier re-forms", "Disaster", "Oceania", "R", ""),
     ("Scotus split on weapons bans", "Law", "N. America", "C", ""),
     ("Court allows Hasan execution", "Law", "N. America", "R",
      "Set for Saturday"),
-    ("2,500 ballots flip Ohio race", "Law", "N. America", "R", ""),
+    ("2,500 ballots flip Ohio race \u00b7 Recount today", "Law", "N. America", "R", ""),
     ("Bad Bunny tops Wrapped 5th time", "Culture", "Space/Global", "R", ""),
     ("Newcastle 2\u20131 Man Utd \u00b7 Chelsea 2\u20131 Palace", "Sports", "Europe",
      "R", ""),
@@ -742,9 +742,15 @@ def draw_medium(d):
             d.text((x0 + 6, y0 + 56 + li * 15), ln, font=hf, fill=INK)
         of = sans(10)
         ow = tw(outlet, of)
-        nf = fit(num, sans(11, bold=True), 194 - ow - 8, 9, SANS,
+        nf = fit(num, sans(11, bold=True), 194 - ow - 20, 9, SANS,
                  wght=700, opsz="auto")
+        nw = tw(num, nf)
         d.text((x0 + 6, y0 + 88), num, font=nf, fill=RED)
+        gap = (x0 + 200 - ow - 6) - (x0 + 6 + nw)
+        if gap >= 8:
+            dot = "\u00b7"
+            d.text((x0 + 6 + nw + (gap - tw(dot, of)) // 2, y0 + 89),
+                   dot, font=of, fill=INKSOFT)
         d.text((x0 + 200 - ow - 6, y0 + 89), outlet, font=of, fill=INKSOFT)
     for gx in (203, 409, 615, 821):
         d.line([(gx, 408), (gx, 602)], fill=HAIR)
@@ -753,7 +759,9 @@ def draw_medium(d):
 
 def draw_fields_line(d):
     parts = ["%s %d" % (name, count) for name, count in FIELDS]
-    line = "Fields: " + " \u00b7 ".join(parts)
+    line = ("Fields: " + " \u00b7 ".join(parts) +
+            "   \u00b7   Tags: Confirmed = multi-source \u00b7 "
+            "Reported = single-source")
     d.text((12, 768), line, font=sans(10), fill=INKSOFT)
 
 
