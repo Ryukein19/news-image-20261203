@@ -256,17 +256,17 @@ HEROES = [
     (1, "Russian strike hits Kyiv mall, killing 4", "War", "Europe", "C",
      "Morning raid: 4 dead at the Obolon mall.",
      "Friday is a day of mourning in Kyiv.",
-     "Zelenskyy presses for interceptors; 60 Patriots await US approval.",
+     "Zelenskyy presses for interceptors.",
      "BBC \u00b7 Reuters", "4 killed", "kyiv"),
     (2, "Bitcoin crashes to 2-year low", "Crypto", "Space/Global", "C",
      "\u221211.94% to $52,530 as NSA + 8 tech giants warn",
      "AI threatens current encryption.",
-     "The locks on banking, messaging and crypto wallets may need replacing.",
+     "Banking, messaging and crypto locks at risk.",
      "Investopedia \u00b7 Ainance", "\u221211.94%", "bitcoin"),
     (3, "Storm floods 22,500 tents", "Disaster", "Middle East", "R",
      "Winter storm floods 67 tent camps;",
      "A 5-year-old boy drowned.",
-     "Hospitals warn fuel is running out, putting patients\u2019 care at risk.",
+     "Hospitals warn fuel is running out.",
      "Al Jazeera \u00b7 UN", "22,500", "gaza"),
 ]
 
@@ -306,9 +306,9 @@ EXPLAIN = {
     8: "More seats for a bigger, younger India",
     9: "Flyby on the way to Jupiter's icy moon",
     10: "The missing are now counted as dead",
-    11: "Big shake off Queensland, no tsunami",
+    11: "Big shake off Queensland's coast",
     12: "New law takes on gangs and militias",
-    13: "First debris strike on central Riyadh",
+    13: "Debris falls on the Saudi capital",
 }
 
 # Flag / marker per story: 2 Bitcoin is global (globe), 6 is NSA-led (US),
@@ -400,6 +400,34 @@ def draw_header(d):
            font=sans(11), fill=INKSOFT, anchor="ma")
 
 
+COMMA_SLOT = 14  # fixed symmetric slot for the thousands comma
+
+
+def stat_num_width(num, f):
+    """Display width of a strip number: the comma gets a fixed slot so
+    its spacing is even on both sides."""
+    if "," in num:
+        a, b = num.split(",", 1)
+        return tw(a, f) + COMMA_SLOT + tw(b, f)
+    return tw(num, f)
+
+
+def draw_stat_num(d, x, y, num, f, fill):
+    """Draw a strip number; the comma is one size up (clearly visible)
+    in a fixed slot, baseline-aligned with the digits."""
+    if "," in num:
+        a, b = num.split(",", 1)
+        d.text((x, y), a, font=f, fill=fill)
+        cf = font(SANS, f.size + 4, wght=700, opsz=30)
+        cw_ = tw(",", cf)
+        d.text((x + tw(a, f) + (COMMA_SLOT - cw_) // 2,
+                y + f.getmetrics()[0] - cf.getmetrics()[0]),
+               ",", font=cf, fill=fill)
+        d.text((x + tw(a, f) + COMMA_SLOT, y), b, font=f, fill=fill)
+    else:
+        d.text((x, y), num, font=f, fill=fill)
+
+
 def draw_numbers(d):
     d.rectangle([0, 112, W, 158], fill=NAVY)
     d.text((14, 120), "Thursday", font=sans(11, bold=True), fill=CREAMTX)
@@ -410,15 +438,22 @@ def draw_numbers(d):
         x0 = 124 + i * cw
         if i:
             d.line([(x0, 116), (x0, 154)], fill=NAVY2)
+        # Fit by display width (comma slot included), then center the
+        # number + superscript as ONE unit over the cell-centered label.
         nf = sans(30, bold=True)
-        nf = fit(num, nf, cw - 16, 22, SANS, wght=700, opsz=30)
-        nw = tw(num, nf)
-        x = x0 + (cw - nw) // 2
-        d.text((x, 118), num, font=nf, fill=CREAMTX)
-        sup = sans(10, bold=True)
+        size = 30
+        while size > 22 and stat_num_width(num, nf) > cw - 16:
+            size -= 1
+            nf = font(SANS, size, wght=700, opsz=30)
+        nw = stat_num_width(num, nf)
+        sup = sans(11, bold=True)
+        sw = tw(story, sup)
+        total = nw + 2 + sw
+        x = x0 + (cw - total) // 2
+        draw_stat_num(d, x, 118, num, nf, CREAMTX)
         d.text((x + nw + 2, 118), story, font=sup, fill=GOLD)
         cf = sans(10)
-        d.text(((x0 + cw // 2 - tw(cap, cf) // 2), 146), cap, font=cf,
+        d.text(((x0 + cw // 2 - tw(cap, cf) // 2), 145), cap, font=cf,
                fill=CREAMTX)
 
 
@@ -427,13 +462,19 @@ def draw_utc(d):
     for i, (h, label, story) in enumerate(UTC_EVENTS):
         x = int(60 + h / 24.0 * 944)
         d.line([(x, 170), (x, 181)], fill=INK)
-        f = sans(11)
-        w = tw(label, f)
+        # Story number inline, R1 style: time + bold red number + label,
+        # all on one baseline -- no raised superscript to collide with
+        # the navy band above.
+        t, rest = label.split(" ", 1)
+        f, bf = sans(11), sans(11, bold=True)
+        w = tw(t, f) + tw(" " + story, bf) + tw(" " + rest, f)
         lx = max(8, min(W - 8 - w, x - w // 2))
         ly = 160 if i % 2 == 0 else 182
-        d.text((lx, ly), label, font=f, fill=INK)
-        d.text((lx + w + 1, ly - 5), story, font=sans(9, bold=True),
-               fill=RED)
+        d.text((lx, ly), t, font=f, fill=INK)
+        x1 = lx + tw(t, f)
+        d.text((x1, ly), " " + story, font=bf, fill=RED)
+        d.text((x1 + tw(" " + story, bf), ly), " " + rest, font=f,
+               fill=INK)
     d.text((12, 182), "The day in UTC", font=sans(11, bold=True), fill=INK)
 
 
@@ -477,7 +518,8 @@ def draw_map_band(d):
             cnt = "%d %s" % (count, "story" if count == 1 else "stories")
             d.text((rx - tw(cnt, sans(11)), y + 10), cnt, font=sans(11),
                    fill=INKSOFT)
-    d.text((12, 754), "Pins = story nos. \u00b7 2 + 9 are global / space",
+    d.text((12, 754), "Pins + small numbers = story no. \u00b7 "
+           "2 + 9 are global / space",
            font=sans(10), fill=INKSOFT)
 
 # ------------------------------------------------------- hero scenes
@@ -588,17 +630,15 @@ def draw_heroes(d):
             d.text((x0 + 6, 302 + li * 24), ln, font=hf, fill=INK)
         d.text((x0 + 6, 352), d1, font=sans(12), fill=INK)
         d.text((x0 + 6, 364), d2, font=sans(12), fill=INK)
-        why_lines = wrap_px("Why it matters: " + why, sans(11), 316)[:2]
-        for li, ln in enumerate(why_lines):
-            if li == 0:
-                pre = "Why it matters: "
-                d.text((x0 + 6, 376), pre, font=sans(11, bold=True),
-                       fill=RED)
-                d.text((x0 + 6 + tw(pre, sans(11, bold=True)), 376),
-                       ln[len(pre):], font=sans(11), fill=INK)
-            else:
-                d.text((x0 + 6, 387), ln, font=sans(11), fill=INK)
-        d.text((x0 + 6, 398), outlet, font=sans(11), fill=INKSOFT)
+        # WHY is exactly one line (trimmed in HEROES) so the outlet sits
+        # at 387 with its bottom at ~398, clear of the 404 divider.
+        why_lines = wrap_px("Why it matters: " + why, sans(11), 316)
+        assert len(why_lines) == 1, "hero why wrapped: %r" % (why_lines,)
+        pre = "Why it matters: "
+        d.text((x0 + 6, 376), pre, font=sans(11, bold=True), fill=RED)
+        d.text((x0 + 6 + tw(pre, sans(11, bold=True)), 376),
+               why_lines[0][len(pre):], font=sans(11), fill=INK)
+        d.text((x0 + 6, 387), outlet, font=sans(11), fill=INKSOFT)
     d.line([(0, 404), (W, 404)], fill=HAIR)
 
 # ---------------------------------------------- medium mini-scenes
@@ -833,43 +873,44 @@ def draw_medium(img, d):
         y0 = 408 + row * 104
         fc = FIELD_COLORS[field]
         sx, sy = x0 + 6, y0 + 4
-        # Mini-scenes are authored at 36px and squeezed to 28px so the
-        # card gains a second deck line (the plain explanation).
+        # Mini-scenes are authored at 36px and squeezed to 26px so the
+        # card gains a second deck line AND the outlet clears the 509
+        # divider: text block ends at y0+99, divider at y0+101.
         tmp = Image.new("RGB", (194, 36), PAPER)
         td = ImageDraw.Draw(tmp)
         MEDIUM_SCENES[no](td, 0, 0, 194, 36)
-        img.paste(tmp.resize((194, 28), Image.LANCZOS), (sx, sy))
+        img.paste(tmp.resize((194, 26), Image.LANCZOS), (sx, sy))
         bf = sans(15, bold=True)
         bw = int(tw(big, bf)) + 12
         d.rectangle([x0 + 200 - bw, sy + 4, x0 + 200, sy + 22], fill=fc)
         d.text((x0 + 200 - bw + 6, sy + 7), big, font=bf, fill=CREAMTX)
-        draw_flag(d, x0 + 6, y0 + 37, 14, 10, FLAG[no])
-        d.text((x0 + 24, y0 + 36), "%d \u00b7 %s" % (no, field),
+        draw_flag(d, x0 + 6, y0 + 34, 14, 10, FLAG[no])
+        d.text((x0 + 24, y0 + 33), "%d \u00b7 %s" % (no, field),
                font=sans(11, bold=True), fill=fc)
         tagword = "Confirmed" if tag == "C" else "Reported"
         tagc = CONF if tag == "C" else REPC
-        d.text((x0 + 200 - tw(tagword, sans(10)) - 6, y0 + 37), tagword,
+        d.text((x0 + 200 - tw(tagword, sans(10)) - 6, y0 + 34), tagword,
                font=sans(10), fill=tagc)
         hf = serif(14, bold=True)
         lines = wrap_px(headline, hf, 194)[:2]
         for li, ln in enumerate(lines):
-            d.text((x0 + 6, y0 + 48 + li * 14), ln, font=hf, fill=INK)
+            d.text((x0 + 6, y0 + 46 + li * 14), ln, font=hf, fill=INK)
         ex = EXPLAIN[no]
         ef = fit(ex, sans(10), 194, 8, SANS, wght=400, opsz="auto")
         assert tw(ex, ef) <= 194, "explain too long: %r" % (ex,)
-        d.text((x0 + 6, y0 + 79), ex, font=ef, fill=INK)
+        d.text((x0 + 6, y0 + 74), ex, font=ef, fill=INK)
         of = sans(10)
         ow = tw(outlet, of)
         nf = fit(num, sans(11, bold=True), 194 - ow - 20, 9, SANS,
                  wght=700, opsz="auto")
         nw = tw(num, nf)
-        d.text((x0 + 6, y0 + 91), num, font=nf, fill=RED)
+        d.text((x0 + 6, y0 + 85), num, font=nf, fill=RED)
         gap = (x0 + 200 - ow - 6) - (x0 + 6 + nw)
         if gap >= 8:
             dot = "\u00b7"
-            d.text((x0 + 6 + nw + (gap - tw(dot, of)) // 2, y0 + 92),
+            d.text((x0 + 6 + nw + (gap - tw(dot, of)) // 2, y0 + 86),
                    dot, font=of, fill=INKSOFT)
-        d.text((x0 + 200 - ow - 6, y0 + 92), outlet, font=of, fill=INKSOFT)
+        d.text((x0 + 200 - ow - 6, y0 + 86), outlet, font=of, fill=INKSOFT)
     for gx in (203, 409, 615, 821):
         d.line([(gx, 408), (gx, 612)], fill=HAIR)
     d.line([(0, 509), (W, 509)], fill=HAIR)
