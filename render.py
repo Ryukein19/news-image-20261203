@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""News-image 20261203 v4: Thursday 3 December 2026, the world in one image.
+"""News-image 20261203 v5: Thursday 3 December 2026, the world in one image.
 
 Renders the front page with PIL + real OFL fonts (Playfair Display for the
 serif masthead and headlines, Inter for numbers, labels and decks) and writes
@@ -295,6 +295,31 @@ MEDIUM = [
      "Middle East", "C", "First for central Riyadh", "Al Jazeera"),
 ]
 
+# Plain one-line explanations for the medium decks (no numbers here --
+# the figures stay in the headline / key-number line, so the number
+# sweep is untouched).
+EXPLAIN = {
+    4: "Fewer new claims: US jobs holding up",
+    5: "Smuggled chips fed China's AI build-up",
+    6: "Old locks may break \u2014 new ones needed",
+    7: "A mine in the strait carrying world oil",
+    8: "More seats for a bigger, younger India",
+    9: "Flyby on the way to Jupiter's icy moon",
+    10: "The missing are now counted as dead",
+    11: "Big shake off Queensland, no tsunami",
+    12: "New law takes on gangs and militias",
+    13: "First debris strike on central Riyadh",
+}
+
+# Flag / marker per story: 2 Bitcoin is global (globe), 6 is NSA-led (US),
+# 7 has no nationality (neutral ship marker), 10 Nepal is a simplified
+# double pennon (reads as a crimson pennon at this size).
+FLAG = {
+    1: "ukraine", 2: "globe", 3: "palestine", 4: "us", 5: "us",
+    6: "us", 7: "ship", 8: "india", 9: "us", 10: "nepal",
+    11: "australia", 12: "brazil", 13: "saudi",
+}
+
 # One-liner briefs: (headline, field, region, tag, key number line or "").
 # Sport + culture sit at the end, as dessert. Number is the story number
 # (14-48); the renderer prefixes it.
@@ -413,11 +438,11 @@ def draw_utc(d):
 
 
 def draw_map_band(d):
-    MX0, MX1, MY0, MY1 = 8, 448, 626, 750
+    MX0, MX1, MY0, MY1 = 8, 448, 630, 750
     MW, MH = MX1 - MX0, MY1 - MY0
-    d.text((12, 612), "Where it happened", font=sans(11, bold=True),
+    d.text((12, 618), "Where it happened", font=sans(11, bold=True),
            fill=INK)
-    d.text((464, 612), "10 regions", font=sans(11, bold=True), fill=INK)
+    d.text((464, 618), "10 regions", font=sans(11, bold=True), fill=INK)
     d.rectangle([MX0, MY0, MX1, MY1], fill=PAPER2, outline=HAIR)
     for gy in range(MY0 + 3, MY1 - 2, 6):
         lat = 90 - (gy - MY0) / float(MH) * 150.0
@@ -440,7 +465,7 @@ def draw_map_band(d):
             idx = col * 5 + i
             name, count, ll = REGIONS[idx]
             c = REGION_COLORS[name]
-            y = 626 + i * 24
+            y = 630 + i * 24
             if ll is None:
                 d.ellipse([lx + 6, y + 14, lx + 10, y + 18], fill=c)
                 d.line([(lx + 8, y + 8), (lx + 8, y + 24)], fill=c)
@@ -467,12 +492,12 @@ def scene_kyiv(d, x0, y0, w, h):
     d.rectangle([x0, gy, x0 + w, y0 + h], fill=(96, 92, 86))
     mx, my, mw, mh = x0 + 18, gy - 44, 150, 44
     d.rectangle([mx, my, mx + mw, my + mh], fill=(238, 236, 228))
-    d.rectangle([mx, my, mx + mw, my + 8], fill=NAVY)
-    d.text((mx + 8, my + 1), "Shopping mall", font=sans(9, bold=True),
+    d.rectangle([mx, my, mx + mw, my + 12], fill=NAVY)
+    d.text((mx + 8, my + 2), "Shopping mall", font=sans(9, bold=True),
            fill=CREAMTX)
     for wx in range(mx + 8, mx + mw - 10, 16):
-        d.rectangle([wx, my + 14, wx + 10, my + 24], fill=(140, 170, 200))
-        d.rectangle([wx, my + 28, wx + 10, my + 38], fill=(140, 170, 200))
+        d.rectangle([wx, my + 16, wx + 10, my + 26], fill=(140, 170, 200))
+        d.rectangle([wx, my + 30, wx + 10, my + 40], fill=(140, 170, 200))
     x1, y1 = x0 + w - 14, y0 + 6
     x2, y2 = mx + 120, my + 2
     steps = 14
@@ -549,8 +574,9 @@ def draw_heroes(d):
         lf = sans(11, bold=True)
         d.text((x0 + 13 - tw(lab, lf) // 2, 287), lab, font=lf,
                fill=CREAMTX)
+        draw_flag(d, x0 + 24, 287, 18, 12, FLAG[no])
         meta = "%s \u00b7 %s" % (HERO_PLACE[no], field)
-        d.text((x0 + 26, 287), meta, font=sans(11, bold=True),
+        d.text((x0 + 46, 287), meta, font=sans(11, bold=True),
                fill=FIELD_COLORS[field])
         tagword = "Confirmed" if tag == "C" else "Reported"
         tagc = CONF if tag == "C" else REPC
@@ -599,8 +625,8 @@ def scene_chips(d, sx, sy, w, h):
         d.line([(cx - 17, cy + px_ - 2), (cx - 17, cy + px_ + 2)], fill=GOLD)
         d.line([(cx + 16, cy + px_ - 2), (cx + 16, cy + px_ + 2)], fill=GOLD)
     for ty in (sy + 8, sy + 18, sy + 28):
-        d.line([(cx + 20, ty), (sx + w - 14, ty)], fill=(120, 150, 180))
-        d.ellipse([sx + w - 14, ty - 2, sx + w - 10, ty + 2],
+        d.line([(cx + 20, ty), (sx + 118, ty)], fill=(120, 150, 180))
+        d.ellipse([sx + 116, ty - 2, sx + 120, ty + 2],
                   fill=(120, 150, 180))
 
 
@@ -624,10 +650,10 @@ def scene_tanker(d, sx, sy, w, h):
     d.polygon([(sx + 30, sy + 22), (sx + 110, sy + 22), (sx + 100, sy + 32),
                (sx + 40, sy + 32)], fill=(60, 60, 66))
     d.rectangle([sx + 58, sy + 12, sx + 82, sy + 22], fill=(200, 60, 40))
-    d.ellipse([sx + 143, sy + 9, sx + 157, sy + 23], fill=INK)
+    d.ellipse([sx + 93, sy + 9, sx + 107, sy + 23], fill=INK)
     for (dx, dy) in ((0, -10), (7, -7), (10, 0), (7, 7), (0, 10),
                      (-7, 7), (-10, 0), (-7, -7)):
-        d.line([(sx + 150, sy + 16), (sx + 150 + dx, sy + 16 + dy)], fill=INK)
+        d.line([(sx + 100, sy + 16), (sx + 100 + dx, sy + 16 + dy)], fill=INK)
     d.ellipse([sx + 65, sy + 5, sx + 75, sy + 15], fill=ORANGE)
     d.ellipse([sx + 67, sy + 7, sx + 73, sy + 13], fill=RED)
 
@@ -649,13 +675,13 @@ def scene_india(d, sx, sy, w, h):
 
 def scene_clipper(d, sx, sy, w, h):
     d.rectangle([sx, sy, sx + w, sy + h], fill=NAVY2)
-    for (dx, dy) in ((10, 6), (40, 10), (90, 5), (130, 12), (170, 7),
-                     (30, 26), (150, 28)):
+    for (dx, dy) in ((10, 6), (40, 10), (90, 5), (60, 12), (116, 26),
+                     (30, 26), (88, 28)):
         d.ellipse([sx + dx - 1, sy + dy - 1, sx + dx + 1, sy + dy + 1],
                   fill=CREAMTX)
-    d.ellipse([sx + 139, sy + 5, sx + 165, sy + 31], fill=TEAL)
-    d.ellipse([sx + 142, sy + 8, sx + 162, sy + 28], fill=(60, 140, 130))
-    d.ellipse([sx + 145, sy + 11, sx + 151, sy + 17], fill=CREAMTX)
+    d.ellipse([sx + 86, sy + 5, sx + 110, sy + 29], fill=TEAL)
+    d.ellipse([sx + 89, sy + 8, sx + 107, sy + 26], fill=(60, 140, 130))
+    d.ellipse([sx + 92, sy + 11, sx + 98, sy + 17], fill=CREAMTX)
     d.rectangle([sx + 30, sy + 12, sx + 54, sy + 22], fill=CREAMTX)
     d.rectangle([sx + 14, sy + 14, sx + 30, sy + 20], fill=GOLD)
     d.rectangle([sx + 54, sy + 14, sx + 70, sy + 20], fill=GOLD)
@@ -670,7 +696,7 @@ def scene_nepal(d, sx, sy, w, h):
         d.line([(rx, ry), (rx - 3, ry + 7)], fill=(235, 240, 244))
     d.polygon([(sx + 8, sy + 36), (sx + 50, sy + 8), (sx + 92, sy + 36)],
               fill=(90, 96, 110))
-    d.polygon([(sx + 70, sy + 36), (sx + 120, sy + 14), (sx + 170, sy + 36)],
+    d.polygon([(sx + 70, sy + 36), (sx + 110, sy + 16), (sx + 140, sy + 36)],
               fill=(120, 126, 140))
     d.polygon([(sx + 42, sy + 16), (sx + 50, sy + 8), (sx + 58, sy + 16)],
               fill=PAPER)
@@ -685,14 +711,13 @@ def scene_quake(d, sx, sy, w, h):
     pts = [(sx + 8, sy + 14), (sx + 26, sy + 14), (sx + 34, sy + 4),
            (sx + 42, sy + 24), (sx + 50, sy + 14), (sx + 70, sy + 14),
            (sx + 78, sy + 6), (sx + 86, sy + 22), (sx + 94, sy + 14),
-           (sx + 120, sy + 14), (sx + 128, sy + 4), (sx + 136, sy + 24),
-           (sx + 144, sy + 14), (sx + 186, sy + 14)]
+           (sx + 120, sy + 14)]
     d.line(pts, fill=RED, width=2, joint="curve")
 
 
 def scene_brazil(d, sx, sy, w, h):
     d.rectangle([sx, sy, sx + w, sy + h], fill=(0, 130, 60))
-    d.polygon([(sx + w // 2, sy + 4), (sx + w - 8, sy + 18),
+    d.polygon([(sx + w // 2, sy + 4), (sx + 130, sy + 18),
                (sx + w // 2, sy + 32), (sx + 8, sy + 18)],
               fill=(245, 210, 40))
     d.ellipse([sx + w // 2 - 8, sy + 10, sx + w // 2 + 8, sy + 26],
@@ -707,7 +732,7 @@ def scene_riyadh(d, sx, sy, w, h):
             d.rectangle([wx, wy, wx + 4, wy + 3], fill=(250, 220, 120))
     d.ellipse([sx + 39, sy - 1, sx + 49, sy + 9], fill=ORANGE)
     d.ellipse([sx + 41, sy + 1, sx + 47, sy + 7], fill=RED)
-    for (dx, dy) in ((90, 8), (110, 16), (130, 10), (150, 22), (170, 14)):
+    for (dx, dy) in ((88, 8), (104, 16), (118, 10), (128, 20)):
         d.ellipse([sx + dx - 2, sy + dy - 2, sx + dx + 2, sy + dy + 2],
                   fill=INK)
 
@@ -719,42 +744,135 @@ MEDIUM_SCENES = {
 }
 
 
-def draw_medium(d):
+def draw_flag(d, x, y, w, h, kind):
+    """Small simplified flag / marker, drawn with PIL primitives."""
+    if kind == "globe":
+        d.ellipse([x, y, x + w, y + h], fill=(30, 90, 140))
+        d.ellipse([x + 2, y + 2, x + w - 2, y + h - 2],
+                  outline=(180, 210, 225))
+        d.line([(x + 2, y + h // 2), (x + w - 2, y + h // 2)],
+               fill=(180, 210, 225))
+        d.ellipse([x + w // 2 - 2, y + 1, x + w // 2 + 2, y + h - 1],
+                  outline=(180, 210, 225))
+        d.rectangle([x, y, x + w, y + h], outline=(60, 60, 60))
+        return
+    if kind == "ship":
+        d.rectangle([x, y, x + w, y + h], fill=(176, 208, 224))
+        d.polygon([(x + 1, y + h - 3), (x + w - 1, y + h - 3),
+                   (x + w - 3, y + h - 6), (x + 3, y + h - 6)],
+                  fill=(40, 40, 48))
+        d.rectangle([x + w // 2 - 1, y + 2, x + w // 2 + 3, y + h - 6],
+                    fill=(200, 60, 40))
+        d.rectangle([x, y, x + w, y + h], outline=(60, 60, 60))
+        return
+    if kind == "ukraine":
+        d.rectangle([x, y, x + w, y + h // 2 + 1], fill=(0, 91, 187))
+        d.rectangle([x, y + h // 2, x + w, y + h], fill=(255, 213, 0))
+    elif kind == "us":
+        for i in range(7):
+            d.rectangle([x, y + i * h // 7, x + w, y + (i + 1) * h // 7 + 1],
+                        fill=(178, 34, 52) if i % 2 == 0
+                        else (240, 240, 240))
+        cw, ch = int(w * 0.42), int(h * 0.57)
+        d.rectangle([x, y, x + cw, y + ch], fill=(60, 59, 110))
+        for (dx, dy) in ((2, 2), (cw - 4, 2), (2, ch - 4), (cw - 4, ch - 4),
+                         (cw // 2 - 1, ch // 2 - 1)):
+            d.ellipse([x + dx, y + dy, x + dx + 2, y + dy + 2],
+                      fill=(240, 240, 240))
+    elif kind == "palestine":
+        d.rectangle([x, y, x + w, y + h // 3 + 1], fill=(20, 20, 20))
+        d.rectangle([x, y + h // 3, x + w, y + 2 * h // 3 + 1],
+                    fill=(240, 240, 240))
+        d.rectangle([x, y + 2 * h // 3, x + w, y + h], fill=(0, 122, 61))
+        d.polygon([(x, y), (x + int(w * 0.42), y + h // 2), (x, y + h)],
+                  fill=(200, 16, 46))
+    elif kind == "india":
+        d.rectangle([x, y, x + w, y + h // 3 + 1], fill=(255, 153, 51))
+        d.rectangle([x, y + h // 3, x + w, y + 2 * h // 3 + 1],
+                    fill=(240, 240, 240))
+        d.rectangle([x, y + 2 * h // 3, x + w, y + h], fill=(19, 136, 8))
+        r = max(1, h // 5)
+        cx, cy = x + w // 2, y + h // 2
+        d.ellipse([cx - r, cy - r, cx + r, cy + r], outline=(0, 0, 128))
+        d.ellipse([cx - 1, cy - 1, cx + 1, cy + 1], fill=(0, 0, 128))
+    elif kind == "nepal":
+        # Simplified double pennon: two stacked crimson triangles, blue edge.
+        d.polygon([(x, y), (x + int(w * 0.75), y + h // 3), (x, y + h // 2)],
+                  fill=(220, 20, 60))
+        d.polygon([(x, y + h // 2), (x + w, y + int(h * 0.8)), (x, y + h)],
+                  fill=(220, 20, 60))
+        d.line([(x, y), (x, y + h)], fill=(0, 56, 147), width=2)
+    elif kind == "australia":
+        d.rectangle([x, y, x + w, y + h], fill=(0, 0, 139))
+        d.ellipse([x + 2, y + h - 5, x + 5, y + h - 2],
+                  fill=(240, 240, 240))
+        for (dx, dy) in ((w - 5, 2), (w - 8, 5), (w - 4, 7)):
+            d.ellipse([x + dx, y + dy, x + dx + 2, y + dy + 2],
+                      fill=(240, 240, 240))
+    elif kind == "brazil":
+        d.rectangle([x, y, x + w, y + h], fill=(0, 130, 60))
+        d.polygon([(x + w // 2, y + 1), (x + w - 1, y + h // 2),
+                   (x + w // 2, y + h - 1), (x + 1, y + h // 2)],
+                  fill=(245, 210, 40))
+        r = max(1, h // 5)
+        d.ellipse([x + w // 2 - r, y + h // 2 - r, x + w // 2 + r,
+                   y + h // 2 + r], fill=(20, 60, 160))
+    elif kind == "saudi":
+        d.rectangle([x, y, x + w, y + h], fill=(0, 106, 78))
+        d.line([(x + 2, y + h // 3), (x + w - 2, y + h // 3)],
+               fill=(240, 240, 240), width=1)
+        d.line([(x + 3, y + 2 * h // 3), (x + w - 3, y + 2 * h // 3)],
+               fill=(240, 240, 240))
+    d.rectangle([x, y, x + w, y + h], outline=(70, 66, 60))
+
+
+def draw_medium(img, d):
     for idx, (no, big, headline, field, region, tag, num, outlet) in enumerate(MEDIUM):
         col, row = idx % 5, idx // 5
         x0 = col * 206
-        y0 = 408 + row * 100
+        y0 = 408 + row * 104
         fc = FIELD_COLORS[field]
         sx, sy = x0 + 6, y0 + 4
-        MEDIUM_SCENES[no](d, sx, sy, 194, 36)
+        # Mini-scenes are authored at 36px and squeezed to 28px so the
+        # card gains a second deck line (the plain explanation).
+        tmp = Image.new("RGB", (194, 36), PAPER)
+        td = ImageDraw.Draw(tmp)
+        MEDIUM_SCENES[no](td, 0, 0, 194, 36)
+        img.paste(tmp.resize((194, 28), Image.LANCZOS), (sx, sy))
         bf = sans(15, bold=True)
         bw = int(tw(big, bf)) + 12
         d.rectangle([x0 + 200 - bw, sy + 4, x0 + 200, sy + 22], fill=fc)
         d.text((x0 + 200 - bw + 6, sy + 7), big, font=bf, fill=CREAMTX)
-        d.text((x0 + 6, y0 + 44), field, font=sans(11, bold=True), fill=fc)
+        draw_flag(d, x0 + 6, y0 + 37, 14, 10, FLAG[no])
+        d.text((x0 + 24, y0 + 36), "%d \u00b7 %s" % (no, field),
+               font=sans(11, bold=True), fill=fc)
         tagword = "Confirmed" if tag == "C" else "Reported"
         tagc = CONF if tag == "C" else REPC
-        d.text((x0 + 200 - tw(tagword, sans(10)) - 6, y0 + 45), tagword,
+        d.text((x0 + 200 - tw(tagword, sans(10)) - 6, y0 + 37), tagword,
                font=sans(10), fill=tagc)
         hf = serif(14, bold=True)
         lines = wrap_px(headline, hf, 194)[:2]
         for li, ln in enumerate(lines):
-            d.text((x0 + 6, y0 + 56 + li * 15), ln, font=hf, fill=INK)
+            d.text((x0 + 6, y0 + 48 + li * 14), ln, font=hf, fill=INK)
+        ex = EXPLAIN[no]
+        ef = fit(ex, sans(10), 194, 8, SANS, wght=400, opsz="auto")
+        assert tw(ex, ef) <= 194, "explain too long: %r" % (ex,)
+        d.text((x0 + 6, y0 + 79), ex, font=ef, fill=INK)
         of = sans(10)
         ow = tw(outlet, of)
         nf = fit(num, sans(11, bold=True), 194 - ow - 20, 9, SANS,
                  wght=700, opsz="auto")
         nw = tw(num, nf)
-        d.text((x0 + 6, y0 + 88), num, font=nf, fill=RED)
+        d.text((x0 + 6, y0 + 91), num, font=nf, fill=RED)
         gap = (x0 + 200 - ow - 6) - (x0 + 6 + nw)
         if gap >= 8:
             dot = "\u00b7"
-            d.text((x0 + 6 + nw + (gap - tw(dot, of)) // 2, y0 + 89),
+            d.text((x0 + 6 + nw + (gap - tw(dot, of)) // 2, y0 + 92),
                    dot, font=of, fill=INKSOFT)
-        d.text((x0 + 200 - ow - 6, y0 + 89), outlet, font=of, fill=INKSOFT)
+        d.text((x0 + 200 - ow - 6, y0 + 92), outlet, font=of, fill=INKSOFT)
     for gx in (203, 409, 615, 821):
-        d.line([(gx, 408), (gx, 602)], fill=HAIR)
-    d.line([(0, 505), (W, 505)], fill=HAIR)
+        d.line([(gx, 408), (gx, 612)], fill=HAIR)
+    d.line([(0, 509), (W, 509)], fill=HAIR)
 
 
 def draw_fields_line(d):
@@ -837,7 +955,7 @@ def main():
     draw_numbers(d)
     draw_utc(d)
     draw_heroes(d)
-    draw_medium(d)
+    draw_medium(img, d)
     draw_map_band(d)
     draw_fields_line(d)
     draw_briefs(d)
