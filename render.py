@@ -246,6 +246,19 @@ BORDER_COLORS = {
     "Health": TEAL, "Law": PURPLE, "Culture": PURPLE, "Sports": GREEN,
 }
 
+# v8f2: medium-card border colours -- the same field system, deepened
+# ~20% so the 3px frame reads clearly even at 300px. Heroes keep
+# BORDER_COLORS exactly as v8f.
+MEDIUM_BORDER_COLORS = {
+    "War": (150, 35, 25), "Politics": (22, 44, 78),
+    "Diplomacy": (12, 88, 78), "Tech/AI": (28, 72, 150),
+    "Markets": (28, 92, 28), "Crypto": (168, 118, 16),
+    "Climate": (24, 102, 76), "Disaster": (12, 88, 78),
+    "Space": (38, 52, 140), "Health": (12, 88, 78),
+    "Law": (100, 30, 90), "Culture": (100, 30, 90),
+    "Sports": (28, 92, 28),
+}
+
 # Heroes: (no, headline, field, region, tag, deck1, deck2, why, outlet,
 #          badge, scene). Tag: C = CONFIRMED, R = REPORTED.
 HEROES = [
@@ -425,8 +438,10 @@ def draw_numbers(d):
     d.text((14, 135), "in numbers", font=sans(11, bold=True), fill=CREAMTX)
     cw = 150
     # Dividers exactly on the cell boundaries, all the same span.
+    # v8f2: NAVY2-on-NAVY was nearly invisible -- a mid blue-grey
+    # so the six cells read as separated at a glance.
     for dx in (124, 274, 424, 574, 724, 874):
-        d.line([(dx, 116), (dx, 154)], fill=NAVY2)
+        d.line([(dx, 116), (dx, 154)], fill=(120, 150, 180))
     # One shared size: largest size that fits the widest number in
     # cw - 24, used for ALL six numbers (identical baselines).
     nf = sans(30, bold=True)
@@ -569,6 +584,12 @@ def draw_map_band(d):
         d.text((cx0 + 12, 754), change, font=sans(13, bold=True), fill=cc)
         d.text((cx0 + 12, 770), MARKET_TIMES[i], font=sans(9),
                fill=INKSOFT)
+        # v8f2: clear 2px NAVY frame around each Markets cell -- the
+        # white cells had no outline, only white-on-sea contrast.
+        # Top stroke overlaps the NAVY top strip (same colour);
+        # text ends <= cx0+126, timestamp <= cx0+115, so the frame
+        # clears every glyph.
+        d.rectangle([cx0, 692, cx0 + 204, 786], outline=NAVY, width=2)
 
 # ------------------------------------------------------- hero scenes (v8)
 # Bigger canvas (328x96, was 76) and bolder, livelier art: flames,
@@ -980,16 +1001,24 @@ def draw_medium(d):
     drawn native at 194x48 (no squeeze). Row height 128."""
     for idx, (no, big, headline, field, region, tag, num, outlet) in enumerate(MEDIUM):
         col, row = idx % 5, idx // 5
-        x0 = col * 206
+        # v8f2: pitch 205 (was 206) + card right x0+202 (was x0+203):
+        # the 5-card grid spanned 1027px on a 1024 canvas, so the
+        # right-hand column's border stroke was clipped off-canvas.
+        # Now col 4 ends at 1022, every card shows all four sides.
+        x0 = col * 205
         y0 = 414 + row * 128
         fc = FIELD_COLORS[field]
-        d.rectangle([x0 + 3, y0 + 2, x0 + 203, y0 + 126], fill=CARD)
-        d.rectangle([x0 + 3, y0 + 2, x0 + 203, y0 + 6], fill=fc)
+        d.rectangle([x0 + 3, y0 + 2, x0 + 202, y0 + 126], fill=CARD)
+        # Stripe runs to y0+7 so 3 rows of it stay visible under the
+        # 3px top stroke (scene starts at y0+8, no overlap).
+        d.rectangle([x0 + 3, y0 + 2, x0 + 202, y0 + 7], fill=fc)
         MEDIUM_SCENES[no](d, x0 + 6, y0 + 8, 194, 48)
         bf = sans(15, bold=True)
         bw = int(tw(big, bf)) + 12
-        d.rectangle([x0 + 200 - bw, y0 + 12, x0 + 200, y0 + 30], fill=fc)
-        d.text((x0 + 200 - bw + 6, y0 + 15), big, font=bf, fill=CREAMTX)
+        # v8f2: badge right edge 197 so its fill stays 2px clear of
+        # the 3px frame (right stroke x0+200..202); text ends x0+191.
+        d.rectangle([x0 + 197 - bw, y0 + 12, x0 + 197, y0 + 30], fill=fc)
+        d.text((x0 + 197 - bw + 6, y0 + 15), big, font=bf, fill=CREAMTX)
         draw_flag(d, x0 + 6, y0 + 60, 14, 10, FLAG[no])
         d.text((x0 + 24, y0 + 59), "%d \u00b7 %s" % (no, field),
                font=sans(11, bold=True), fill=fc)
@@ -1010,24 +1039,39 @@ def draw_medium(d):
         nf = fit(num, sans(11, bold=True), 194 - ow - 20, 9, SANS,
                  wght=700, opsz="auto")
         nw = tw(num, nf)
-        d.text((x0 + 6, y0 + 115), num, font=nf, fill=RED)
+        # v8f2: num/outlet sit 2px higher than v8f so their
+        # descenders (ink ends y0+126) stay 1px clear of the 3px
+        # bottom frame (stroke y0+127..129).
+        d.text((x0 + 6, y0 + 113), num, font=nf, fill=RED)
         gap = (x0 + 200 - ow - 6) - (x0 + 6 + nw)
         if gap >= 8:
             dot = "\u00b7"
-            d.text((x0 + 6 + nw + (gap - tw(dot, of)) // 2, y0 + 116),
+            d.text((x0 + 6 + nw + (gap - tw(dot, of)) // 2, y0 + 114),
                    dot, font=of, fill=INKSOFT)
-        d.text((x0 + 200 - ow - 6, y0 + 116), outlet, font=of, fill=INKSOFT)
-        # v8f: coloured border by field, 2px. Bottom edge sits one row
-        # below the card so the stroke clears the num/outlet
-        # descenders (glyph ink ends y0+126); top/left/right clear the
-        # scene, badge and tag by 1px.
-        d.rectangle([x0 + 3, y0 + 2, x0 + 203, y0 + 128],
-                    outline=BORDER_COLORS[field], width=2)
+        d.text((x0 + 200 - ow - 6, y0 + 114), outlet, font=of, fill=INKSOFT)
+        # v8f2: coloured border by field, 3px like the heroes, colours
+        # deepened (MEDIUM_BORDER_COLORS). Bottom edge at y0+129 so
+        # the 3px stroke (y0+127..129) stays 1px clear of the
+        # num/outlet descenders (glyph ink ends y0+126); top/left/
+        # right strokes clear scene, badge and tag (ink ends x0+199
+        # right, x0+194 for tag/outlet, badge ends x0+197).
+        d.rectangle([x0 + 3, y0 + 2, x0 + 202, y0 + 129],
+                    outline=MEDIUM_BORDER_COLORS[field], width=3)
 
 
 def draw_briefs(d):
     """v8: open text list straight on the sand band -- NO box, NO
-    border, NO panel. Just a small heading + three typographic columns."""
+    border, NO panel. Just a small heading + three typographic columns.
+    v8f2: a strong top rule + thin column separators (in the gutters,
+    clear of every glyph) so the block reads as a ruled section."""
+    # Strong top rule on the map/ALSO seam (map band ends 798,
+    # heading sits at 804).
+    d.line([(8, 801), (1016, 801)], fill=INK, width=2)
+    # Column separators sit in the gutters: col 0 text ends well
+    # before x339, col 1 starts at 348; col 1 ends before x666,
+    # col 2 starts at 684.
+    d.line([(339, 808), (339, 946)], fill=INKSOFT, width=2)
+    d.line([(666, 808), (666, 946)], fill=INKSOFT, width=2)
     d.text((12, 804), "Also on Thursday 3 December \u00b7 35 more stories",
            font=sans(11, bold=True), fill=INK)
     for i, (headline, field, region, tag, num) in enumerate(BRIEFS):
@@ -1049,6 +1093,11 @@ def draw_briefs(d):
 
 def draw_datecheck(d):
     d.rectangle([0, 950, W, 988], fill=DCBG)
+    # v8f2: clear red rule on the ALSO/DATE CHECK seam -- a filled
+    # 2px rect on the band's top edge (rows 950..951, drawn after the
+    # band so it stays visible): the last ALSO row's descenders reach
+    # row 949, so a centred line at 949 would touch them.
+    d.rectangle([8, 950, 1016, 951], fill=RED)
     d.text((12, 953), "Date check \u2014 what is not 3 December",
            font=sans(12, bold=True), fill=RED)
     d.text((12, 965), DATECHECK_L1, font=sans(11), fill=INK)
@@ -1064,6 +1113,9 @@ def draw_footer(d):
         "%s %d" % (name, count) for name, count in FIELDS)
     fields += ("   \u00b7   Tags: Confirmed = multi-source \u00b7 "
                "Reported = single-source")
+    # v8f2: 1px rule on the DATE CHECK/footer seam (band ends 988,
+    # footer text starts 991).
+    d.line([(8, 989), (1016, 989)], fill=INK, width=1)
     d.text((12, 991), fields, font=sans(9), fill=INKSOFT)
     left = ("48 stories \u00b7 10 regions \u00b7 13 fields \u00b7 "
             "26 confirmed \u00b7 22 reported \u00b7 "
