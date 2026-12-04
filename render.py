@@ -400,32 +400,16 @@ def draw_header(d):
            font=sans(11), fill=INKSOFT, anchor="ma")
 
 
-COMMA_SLOT = 14  # fixed symmetric slot for the thousands comma
-
-
 def stat_num_width(num, f):
-    """Display width of a strip number: the comma gets a fixed slot so
-    its spacing is even on both sides."""
-    if "," in num:
-        a, b = num.split(",", 1)
-        return tw(a, f) + COMMA_SLOT + tw(b, f)
+    """Display width of a strip number, drawn as one string so the
+    comma keeps Inter's natural tight kerning against the digits."""
     return tw(num, f)
 
 
 def draw_stat_num(d, x, y, num, f, fill):
-    """Draw a strip number; the comma is one size up (clearly visible)
-    in a fixed slot, baseline-aligned with the digits."""
-    if "," in num:
-        a, b = num.split(",", 1)
-        d.text((x, y), a, font=f, fill=fill)
-        cf = font(SANS, f.size + 4, wght=700, opsz=30)
-        cw_ = tw(",", cf)
-        d.text((x + tw(a, f) + (COMMA_SLOT - cw_) // 2,
-                y + f.getmetrics()[0] - cf.getmetrics()[0]),
-               ",", font=cf, fill=fill)
-        d.text((x + tw(a, f) + COMMA_SLOT, y), b, font=f, fill=fill)
-    else:
-        d.text((x, y), num, font=f, fill=fill)
+    """Draw a strip number as ONE text string -- no part-splitting, so
+    '181,000' reads with a tight natural comma, not '181, 000'."""
+    d.text((x, y), num, font=f, fill=fill)
 
 
 def draw_numbers(d):
@@ -438,8 +422,8 @@ def draw_numbers(d):
         x0 = 124 + i * cw
         if i:
             d.line([(x0, 116), (x0, 154)], fill=NAVY2)
-        # Fit by display width (comma slot included), then center the
-        # number + superscript as ONE unit over the cell-centered label.
+        # Fit by natural display width, then center the number +
+        # superscript as ONE unit over the cell-centered label.
         nf = sans(30, bold=True)
         size = 30
         while size > 22 and stat_num_width(num, nf) > cw - 16:
