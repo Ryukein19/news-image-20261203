@@ -199,7 +199,7 @@ NUMBERS = [
     ("181,000", "US jobless claims", "4"),
     ("3,915", "Nepal missing dead", "10"),
     ("550\u2192850", "India seat cap", "8"),
-    ("+2.05\u00b0C", "November vs 1850\u20131900", "16"),
+    ("+2.05\u00b0C", "November vs 1850\u20131900", "35"),
     ("22,500", "Gaza tents flooded", "3"),
 ]
 # Markets 3 Dec close: shown as three big cells beside the map in v8.
@@ -210,8 +210,8 @@ MARKETS = [
 ]
 
 UTC_EVENTS = [
-    (3.3, "03:18 Overnight \u00b7 Papua toll 10", "14"),
-    (5.55, "05:33 Overnight \u00b7 NBA roundup", "37"),
+    (3.3, "03:18 Overnight \u00b7 Papua toll 10", "32"),
+    (5.55, "05:33 Overnight \u00b7 NBA roundup", "27"),
     (13.0, "13:00 BTC < $52,000", "2"),
     (15.0, "15:00 Huang testifies", "5"),
     (20.23, "20:14 Europa flyby", "9"),
@@ -225,12 +225,15 @@ REGIONS = [
     ("Space/Global", 6),
 ]
 
-# Map pins: (story number, lon, lat) for the 11 drawn stories with a place.
-# Stories 2 (Bitcoin) and 9 (Europa Clipper) are global / space: no pin.
+# Map pins: (story number, lon, lat) for all 13 drawn stories (v11:
+# R1-style, pins 1-13). Stories 2 (Bitcoin) and 9 (Europa Clipper)
+# are global / space: pinned in open ocean, not on land -- 2 in the
+# mid-Atlantic, 9 in the far south Pacific.
 PINS = [
-    (1, 30.5, 50.5), (3, 34.5, 31.5), (4, -77, 39), (5, -66, 44),
-    (6, -86, 32), (7, 57, 26), (8, 77, 28.6), (10, 90, 36),
-    (11, 149, -21), (12, -47.9, -15.8), (13, 46.7, 24.6),
+    (1, 30.5, 50.5), (2, -35, 25), (3, 34.5, 31.5), (4, -77, 39),
+    (5, -66, 44), (6, -86, 32), (7, 57, 26), (8, 77, 28.6),
+    (9, 165, -55), (10, 90, 36), (11, 149, -21), (12, -47.9, -15.8),
+    (13, 46.7, 24.6),
 ]
 
 FIELDS = [
@@ -280,14 +283,14 @@ HEROES = [
      "Zelenskyy presses for air defences.",
      "BBC \u00b7 Reuters", "4 killed", "kyiv"),
     (2, "Bitcoin crashes to 2-year low", "Crypto", "Space/Global", "C",
-     "\u221211.94% to $52,530 as NSA + 8 firms warn",
+     "\u221211.94% to $52,530 as NSA + 8 firms sound alarm",
      "AI can now crack the maths behind today's locks.",
      "Bank and crypto locks are at risk.",
      "Investopedia \u00b7 Ainance", "\u221211.94%", "bitcoin"),
     (3, "Storm floods 22,500 tents", "Disaster", "Middle East", "R",
      "Winter storm floods 67 tent camps; a boy drowned.",
      "20,000+ tents under water; families flee.",
-     "Hospitals warn fuel is running out.",
+     "Hospitals warn fuel runs out in days.",
      "Al Jazeera \u00b7 UN", "22,500", "gaza"),
 ]
 
@@ -320,16 +323,16 @@ MEDIUM = [
 # the figures stay in the headline / key-number line, so the number
 # sweep is untouched).
 EXPLAIN = {
-    4: "Fewer new claims: US jobs holding up",
-    5: "Smuggled chips fed China's AI build-up",
-    6: "AI cracks old locks; new ones needed",
-    7: "A mine in the strait carrying world oil",
-    8: "More seats for a bigger, younger India",
-    9: "Flyby on the way to Jupiter's icy moon",
-    10: "The missing are now counted as dead",
-    11: "Big shake off Queensland's coast",
+    4: "Jobless claims fall; US hiring holds up",
+    5: "Nvidia chips smuggled in fed China's AI",
+    6: "AI can crack old locks; new ones needed",
+    7: "Mine strike in the strait carrying oil",
+    8: "850 seats for a bigger, younger India",
+    9: "Flyby done on the way to Jupiter's moon",
+    10: "Flood missing now declared dead at last",
+    11: "Big quake off Queensland; no tsunami",
     12: "New law takes on gangs and militias",
-    13: "Debris falls on Riyadh; 4 hurt",
+    13: "Houthi debris falls on Riyadh; 4 hurt",
 }
 
 # Flag / marker per story: 2 Bitcoin is global (globe), 6 is NSA-led (US),
@@ -342,45 +345,44 @@ FLAG = {
 }
 
 # One-liner briefs: (headline, field, region, tag, key number line or "").
-# v10: ranked hottest-first, cut 35 -> 24 (R1's count); the 11 coldest
-# (Abiy, Gonzalez, Russia arms ships, Salesforce, Perplexity, RCMP,
-# Canada export, Rupiah/Antam, Farm output, Cyclone Xavier, Newcastle)
-# are dropped. Sport + culture sit at the end, as dessert. Number is
-# the story number (14-37); the renderer prefixes it.
+# v11: ALSO regrouped by region, R1-style (Europe, Middle East,
+# N. America, Asia, Africa, Space/Global last) -- numbers stay 14-37
+# in that order, hottest region first. Headlines unchanged, only the
+# order moves (cross-refs updated: NUMBERS 16->35, UTC 14->32, 37->27).
 BRIEFS = [
+    ("60 Patriots still await US OK", "War", "Europe", "C", ""),
+    ("Germany summons Russian envoy", "Diplomacy", "Europe", "C", ""),
+    ("Denmark\u2013France nuclear pact", "Diplomacy", "Europe", "C", ""),
+    ("Nobel Peace head ousted", "Politics", "Europe", "C",
+     "First in 125 years"),
+    ("Eisenkot back on track in Israel", "Politics", "Middle East", "C",
+     "Deadline Sunday"),
+    ("Syria OK for US military aid", "Politics", "Middle East", "C",
+     "Published Dec 2"),
+    ("Gaza hospitals days from empty", "War", "Middle East", "R", ""),
+    ("500 troops for Gaza in 60 days", "War", "Middle East", "R", ""),
+    ("Syria navy chief killed in Saudi", "War", "Middle East", "C",
+     "4 officers"),
+    ("Nvidia lawyer contradicted Huang", "Tech/AI", "N. America", "C", ""),
+    ("Scotus split on weapons bans", "Law", "N. America", "C", ""),
+    ("Court allows Hasan execution", "Law", "N. America", "R",
+     "Set for Saturday"),
+    ("2,500 ballots flip Ohio race \u00b7 Recount today", "Law", "N. America", "R", ""),
+    ("Doncic 45\u201312\u201311 as Lakers win", "Sports", "N. America", "R", ""),
+    ("China unveils stealth fighter", "War", "E. Asia", "R",
+     "Crewed + uncrewed"),
+    ("Nvidia chips trained Iran satellite AI", "Tech/AI", "E. Asia", "R", ""),
+    ("US cuts Pakistani bank off dollars", "Politics", "S. Asia", "C", ""),
+    ("Indonesia to cut state firms 1,000 to 70", "Markets", "SE Asia", "C", ""),
     ("Papua riots toll rises to 10", "Disaster", "SE Asia", "C", ""),
+    ("Drone hits UN house in Darfur", "War", "Africa", "R", ""),
     ("El Ni\u00f1o strongest since 1950s", "Climate", "Space/Global", "C",
      ""),  # v9: the "To Mar 2027" key is dropped -- at 300px the judge
     # misread "3,228 km" + "To Mar 2027" as an "8,000km strike in Mar
     # 2027" (call 21). No future-dated key survives anywhere now.
     ("November +2.05\u00b0C: monthly record", "Climate", "Space/Global", "C", ""),
-    ("60 Patriots still await US OK", "War", "Europe", "C", ""),
-    ("Eisenkot back on track in Israel", "Politics", "Middle East", "C",
-     "Deadline Sunday"),
-    ("Germany summons Russian envoy", "Diplomacy", "Europe", "C", ""),
-    ("Denmark\u2013France nuclear pact", "Diplomacy", "Europe", "C", ""),
-    ("Nobel Peace head ousted", "Politics", "Europe", "C",
-     "First in 125 years"),
-    ("Syria OK for US military aid", "Politics", "Middle East", "C",
-     "Published Dec 2"),
-    ("Gaza hospitals days from empty", "War", "Middle East", "R", ""),
-    ("500 troops for Gaza in 60 days", "War", "Middle East", "R", ""),
-    ("Drone hits UN house in Darfur", "War", "Africa", "R", ""),
-    ("China unveils stealth fighter", "War", "E. Asia", "R",
-     "Crewed + uncrewed"),
-    ("Syria navy chief killed in Saudi", "War", "Middle East", "C",
-     "4 officers"),
-    ("Nvidia lawyer contradicted Huang", "Tech/AI", "N. America", "C", ""),
-    ("Nvidia chips trained Iran satellite AI", "Tech/AI", "E. Asia", "R", ""),
-    ("US cuts Pakistani bank off dollars", "Politics", "S. Asia", "C", ""),
-    ("Indonesia to cut state firms 1,000 to 70", "Markets", "SE Asia", "C", ""),
-    ("Scotus split on weapons bans", "Law", "N. America", "C", ""),
-    ("Court allows Hasan execution", "Law", "N. America", "R",
-     "Set for Saturday"),
-    ("2,500 ballots flip Ohio race \u00b7 Recount today", "Law", "N. America", "R", ""),
     ("NASA launches BridgeRNA AI model", "Health", "Space/Global", "R", ""),
     ("Bad Bunny tops Wrapped 5th time", "Culture", "Space/Global", "R", ""),
-    ("Doncic 45\u201312\u201311 as Lakers win", "Sports", "N. America", "R", ""),
 ]
 
 DATECHECK_L1 = ("Epstein $35m deal \u2013 Dec 2  \u00b7  Kalshi suit \u2013 Dec 2  \u00b7  "
@@ -560,7 +562,7 @@ def draw_map_band(d):
     footer for the slim regions/fields strip)."""
     d.text((12, 676), "Where it happened", font=sans(11, bold=True),
            fill=INK)
-    cap = "Pins = story nos."
+    cap = "Pins = story nos. \u00b7 2 global \u00b7 9 space"
     d.text((360 - tw(cap, sans(10)), 677), cap, font=sans(10),
            fill=INKSOFT)
     d.text((380, 676), "Markets \u00b7 3 Dec close", font=sans(11, bold=True),
@@ -1039,9 +1041,9 @@ def draw_medium(d):
         for li, ln in enumerate(lines):
             d.text((x0 + 6, y0 + 71 + li * 14), ln, font=hf, fill=INK)
         ex = EXPLAIN[no]
-        # v9: explain floor raised 8 -> 10 -- nothing below 10px.
-        # (Story 6's explain was shortened so it fits at 10.)
-        ef = fit(ex, sans(10), 194, 10, SANS, wght=400, opsz="auto")
+        # v11: explain fit starts at 11 (floor 10) -- short explains
+        # render larger; long ones drop to 10 via fit().
+        ef = fit(ex, sans(11), 194, 10, SANS, wght=400, opsz="auto")
         assert tw(ex, ef) <= 194, "explain too long: %r" % (ex,)
         d.text((x0 + 6, y0 + 104), ex, font=ef, fill=INK)
         of = sans(10)
@@ -1079,7 +1081,7 @@ def draw_also_list(d):
     # Strong top rule on the map/ALSO seam (map band ends 798,
     # heading sits at 804).
     d.line([(8, 801), (1016, 801)], fill=INK, width=2)
-    d.text((12, 804), "Also on Thursday 3 December \u00b7 24 more stories",
+    d.text((12, 804), "Also on Thursday 3 December \u00b7 24 more stories, grouped by region",
            font=sans(12, bold=True), fill=INK)
     # Column separators in the gutters, clear of every glyph:
     # col 0 starts x12, col 1 x348, col 2 x684.
@@ -1156,7 +1158,7 @@ def _sweep():
     assert not found_bad, "leaders' errors present: %r" % (found_bad,)
     assert len(HEROES) == 3 and len(MEDIUM) == 10 and len(BRIEFS) == 24, \
         "story counts off"
-    assert len(NUMBERS) == 6 and len(PINS) == 11 and len(UTC_EVENTS) == 6
+    assert len(NUMBERS) == 6 and len(PINS) == 13 and len(UTC_EVENTS) == 6
     print("sweep: 0 failures")
 
 
