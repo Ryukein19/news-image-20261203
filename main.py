@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
-"""News-image 20261203: Thursday 3 December 2026, the world in one image.
+"""News-image 20261203 v2: Thursday 3 December 2026, the world in one image.
 
-Pure standard library. Draws a 1024x1024 front page (48 stories, 10 regions,
-13 fields, dotted world map, full-day UTC strip, DATE CHECK) and writes
+Pure standard library. Draws a 1024x1024 front page: date masthead, THURSDAY
+IN NUMBERS strip, UTC strip, 3 hero cards with drawn scenes, 10 medium cards
+with pictograms and big numbers, 35 one-liner briefs (48 stories, 10 regions,
+13 fields), dotted world map with numbered pins, compact DATE CHECK. Writes
 /output/entry.png. Deterministic: no clock, no randomness, no network.
 """
 import os
@@ -105,6 +107,7 @@ F = {
     "\u2191": (0x04, 0x0E, 0x15, 0x04, 0x04, 0x04, 0x04),  # up arrow
     "\u2193": (0x04, 0x04, 0x04, 0x04, 0x15, 0x0E, 0x04),  # down arrow
     "<": (0, 0x02, 0x04, 0x08, 0x04, 0x02, 0),
+    "\u2192": (0x00, 0x04, 0x02, 0x1F, 0x02, 0x04, 0x00),  # right arrow
     "'": (0x04, 0x04, 0x08, 0, 0, 0, 0),
 }
 
@@ -176,6 +179,30 @@ def ring(cx, cy, r, c):
         x += 1
 
 
+def fill_poly(pts, c):
+    # scanline fill for a simple polygon (list of (x, y))
+    ys = [p[1] for p in pts]
+    for y in range(min(ys), max(ys) + 1):
+        xs = []
+        n = len(pts)
+        for i in range(n):
+            x0, y0 = pts[i]
+            x1, y1 = pts[(i + 1) % n]
+            if (y0 <= y < y1) or (y1 <= y < y0):
+                xs.append(x0 + (y - y0) * (x1 - x0) / float(y1 - y0))
+        xs.sort()
+        for i in range(0, len(xs) - 1, 2):
+            for x in range(int(xs[i]), int(xs[i + 1]) + 1):
+                px(x, y, c)
+
+
+def ellipse(cx, cy, rx, ry, c):
+    for dy in range(-ry, ry + 1):
+        dx = int(rx * (1 - (dy * dy) / float(ry * ry)) ** 0.5)
+        for x in range(cx - dx, cx + dx + 1):
+            px(x, cy + dy, c)
+
+
 # ------------------------------------------------------------------- text
 def text_w(s, scale):
     return sum((6 if ch != " " else 6) for ch in s) * scale - scale
@@ -206,6 +233,11 @@ def draw_text(x, y, s, scale, c, bold=False):
 def text_center(y, s, scale, c, bold=False, x0=0, x1=W):
     w = text_w(s, scale)
     draw_text(x0 + (x1 - x0 - w) // 2, y, s, scale, c, bold)
+
+
+def draw_super(x, y, s, c):
+    # small superscript digits, raised above the baseline y
+    return draw_text(x, y - 5, s, 1, c, bold=True)
 
 
 def wrap(s, max_chars):
@@ -435,107 +467,162 @@ def draw_icon(field, x, y, c):
         fn(x, y, c)
 
 # ------------------------------------------------------------------- data
-# Every number below is the ONE consistent figure from the research file.
-# Stat strip: Dec 3 closes (Ainance / investingLive / live2finance).
-STATS = [
-    ("BITCOIN", "$52,530", "\u2193 11.94%", DNC),
-    ("S&P 500", "7,405.79", "\u2191 0.06%", UPC),
-    ("NASDAQ", "24,774.93", "\u2191 0.35%", UPC),
-    ("DOW", "51,156", "\u2193 0.20%", DNC),
-    ("GOLD", "$3,770.70", "\u2191 2.48%", UPC),
-    ("WTI", "$84.22", "\u2193 3.18%", DNC),
-    ("BRENT", "$92.79", "\u2193 2.66%", DNC),
-    ("US 10-YR", "5.084%", "", CREAMTX),
+# Every number below is the ONE consistent figure from the research file
+# (or, for the leaders-corroborated additions, the figure all top entries agree on).
+# THURSDAY IN NUMBERS: (big number, caption, story number for the superscript)
+NUMBERS = [
+    ("4+", "KYIV MALL KILLED", "1"),
+    ("181,000", "US JOBLESS CLAIMS", "4"),
+    ("3,915", "NEPAL MISSING DEAD", "10"),
+    ("550\u2192850", "INDIA SEAT CAP", "8"),
+    ("+2.05\u00b0C", "NOVEMBER VS 1850-1900", "16"),
+    ("22,500", "GAZA TENTS FLOODED", "3"),
 ]
+# Markets, shrunk to the footer: Dec 3 closes (Ainance / live2finance).
+MARKETS_LINE = ("MARKETS 3 DEC CLOSE: BTC $52,530 \u2193 11.94%  \u00b7  "
+                "GOLD $3,770.70 \u2191 2.48%  \u00b7  BRENT $92.79 \u2193 2.66%")
 
-# UTC day strip (hour, label). Evening item is the wider Kyiv day total.
+# UTC day strip (hour, label, story number for the superscript).
 UTC_EVENTS = [
-    (3.3, "03:18  PAPUA TOLL 10"),
-    (5.55, "05:33  NBA ROUNDUP"),
-    (13.0, "13:00  BTC < $52,000"),
-    (15.0, "15:00  HUANG TESTIFIES"),
-    (20.23, "20:14  EUROPA FLYBY"),
-    (22.0, "EVE  KYIV TOLL 6"),
+    (2.0, "02:00 OVERNIGHT \u00b7 RIYADH DEBRIS", "13"),
+    (6.0, "06:00 MORNING \u00b7 KYIV MALL HIT", "1"),
+    (13.0, "13:00 BTC < $52,000", "2"),
+    (15.0, "15:00 HUANG TESTIFIES", "5"),
+    (20.23, "20:14 EUROPA FLYBY", "9"),
+    (22.0, "EVE KYIV TOLL 6", "1"),
 ]
 
 # Regions in legend order: (name, story count, pin lon/lat or None)
 REGIONS = [
-    ("N. AMERICA", 13, (-77, 39)),
-    ("S. AMERICA", 1, (-67, 10)),
+    ("N. AMERICA", 12, (-77, 39)),
+    ("S. AMERICA", 2, (-67, 10)),
     ("EUROPE", 7, (30, 50)),
-    ("MIDDLE EAST", 7, (57, 26)),
+    ("MIDDLE EAST", 8, (57, 26)),
     ("AFRICA", 2, (24, 12)),
     ("S. ASIA", 3, (85, 28)),
     ("E. ASIA", 2, (116, 40)),
-    ("SE ASIA", 4, (141, -4)),
-    ("OCEANIA", 1, (-155, -12)),
-    ("SPACE/GLOBAL", 8, None),
+    ("SE ASIA", 3, (141, -4)),
+    ("OCEANIA", 2, (-155, -12)),
+    ("SPACE/GLOBAL", 7, None),
+]
+
+# Map pins: (story number, lon, lat) for the 11 drawn stories with a place.
+# Stories 2 (Bitcoin) and 9 (Europa Clipper) are global / space: no pin.
+# Three Washington stories (4, 5, 6) and India/Nepal (8, 10) are fanned out
+# a few degrees so their pins do not merge on a 440 px map.
+PINS = [
+    (1, 30.5, 50.5), (3, 34.5, 31.5), (4, -77, 39), (5, -66, 44),
+    (6, -86, 32), (7, 57, 26), (8, 77, 28.6), (10, 90, 36),
+    (11, 149, -21), (12, -47.9, -15.8), (13, 46.7, 24.6),
 ]
 
 # Fields in legend order with story counts.
 FIELDS = [
-    ("WAR", 10), ("POLITICS", 8), ("TECH/AI", 8), ("DIPLOMACY", 2),
-    ("MARKETS", 2), ("CRYPTO", 1), ("CLIMATE", 3), ("DISASTER", 3),
-    ("SPACE", 2), ("HEALTH", 2), ("LAW", 4), ("CULTURE", 1),
+    ("WAR", 10), ("POLITICS", 6), ("TECH/AI", 8), ("DIPLOMACY", 2),
+    ("MARKETS", 3), ("CRYPTO", 1), ("CLIMATE", 3), ("DISASTER", 5),
+    ("SPACE", 1), ("HEALTH", 1), ("LAW", 5), ("CULTURE", 1),
     ("SPORTS", 2),
 ]
 
-# Stories: (headline, field, region, tag, key number line)
-# Order: top 12 first (numbered cards 1-12), then the rest by field.
-# tag: C = CONFIRMED (2+ outlets or official), R = REPORTED (one outlet).
-STORIES = [
-    ("TANKER HITS MINE LEAVING HORMUZ", "WAR", "MIDDLE EAST", "C", "1 TANKER"),
-    ("BITCOIN CRASHES TO 2-YEAR LOW", "CRYPTO", "SPACE/GLOBAL", "C", "$52,530  -11.94%"),
-    ("KYIV MALL STRIKE KILLS 4", "WAR", "EUROPE", "C", "4 DEAD"),
-    ("NEPAL: 4,000 FLOOD-MISSING DEAD", "DISASTER", "S. ASIA", "C", "TOLL 5,366"),
-    ("HUANG: NVIDIA CHIPS SMUGGLED TO CHINA", "TECH/AI", "N. AMERICA", "C", "RECORDS BACK TO 2023"),
-    ("NSA + 8 TECH GIANTS: GO POST-QUANTUM", "TECH/AI", "N. AMERICA", "C", "8 FIRMS"),
-    ("PAPUA RIOTS TOLL RISES TO 10", "DISASTER", "SE ASIA", "C", "10 DEAD"),
-    ("EISENKOT BACK ON TRACK IN ISRAEL", "POLITICS", "MIDDLE EAST", "C", "DEADLINE SUNDAY"),
-    ("EUROPA CLIPPER FLIES BY EARTH", "SPACE", "SPACE/GLOBAL", "C", "20:14 UTC  3,228 KM"),
-    ("INDONESIA TO CUT STATE FIRMS TO 70", "MARKETS", "SE ASIA", "C", "1,000 TO 70"),
-    ("EL NINO STRONGEST SINCE 1950S", "CLIMATE", "SPACE/GLOBAL", "C", "TO MAR 2027"),
-    ("60 PATRIOTS STILL AWAIT US OK", "WAR", "EUROPE", "C", "60 INTERCEPTORS"),
-    ("HOUTHI DEBRIS HITS RIYADH TOWER", "WAR", "MIDDLE EAST", "C", "4 INJURED"),
-    ("SYRIA NAVY CHIEF KILLED IN SAUDI", "WAR", "MIDDLE EAST", "C", "4 OFFICERS"),
-    ("GAZA HOSPITALS DAYS FROM EMPTY", "WAR", "MIDDLE EAST", "R", "FUEL DAYS LEFT"),
-    ("500 TROOPS FOR GAZA IN 60 DAYS", "WAR", "MIDDLE EAST", "R", "500 TROOPS"),
-    ("DRONE HITS UN HOUSE IN DARFUR", "WAR", "AFRICA", "R", "NYALA"),
-    ("CHINA UNVEILS STEALTH FIGHTER", "WAR", "E. ASIA", "R", "CREWED + UNCREWED"),
-    ("RUSSIA HITS 2 ARMS SHIPS", "WAR", "EUROPE", "R", "2 VESSELS"),
-    ("GERMANY SUMMONS RUSSIAN ENVOY", "DIPLOMACY", "EUROPE", "C", "EMBASSY DAMAGED"),
-    ("DENMARK-FRANCE NUCLEAR PACT", "DIPLOMACY", "EUROPE", "C", "PARIS SIGNING"),
-    ("NOBEL PEACE HEAD OUSTED", "POLITICS", "EUROPE", "C", "FIRST IN 125 YEARS"),
-    ("SYRIA OK FOR US MILITARY AID", "POLITICS", "MIDDLE EAST", "C", "PUBLISHED DEC 2"),
-    ("SENATE VOTES TO RELEASE EPSTEIN FILES", "POLITICS", "N. AMERICA", "R", "MORE FILES"),
-    ("ABIY CLEARED TO BECOME PRESIDENT", "POLITICS", "AFRICA", "R", "ETHIOPIA"),
-    ("GONZALEZ RETURNS FROM EXILE", "POLITICS", "S. AMERICA", "R", "VENEZUELA"),
-    ("NVIDIA LAWYER CONTRADICTED HUANG", "TECH/AI", "N. AMERICA", "C", "CLOSED SESSION"),
-    ("SALESFORCE AI BET CRACKS", "TECH/AI", "N. AMERICA", "R", "SHARES FALL"),
-    ("PERPLEXITY CATCHES AI HACKER", "TECH/AI", "N. AMERICA", "R", "TOKENS TARGETED"),
-    ("RCMP RAIDS N. KOREA LAPTOP FARM", "TECH/AI", "N. AMERICA", "R", "BC HOME"),
-    ("CANADA EXPORT SYSTEM OFFLINE", "TECH/AI", "N. AMERICA", "R", "AI CYBERATTACK"),
-    ("NVIDIA CHIPS TRAINED IRAN SATELLITE AI", "TECH/AI", "E. ASIA", "R", "SOLD TO IRGC"),
-    ("US CUTS PAKISTANI BANK OFF DOLLARS", "POLITICS", "S. ASIA", "C", "UAE BRANCHES"),
-    ("RUPIAH 18,421  ANTAM GOLD 2,505,000", "MARKETS", "SE ASIA", "R", "+0.02%  +RP10,000"),
-    ("NOVEMBER +2.05\u00b0C: MONTHLY RECORD", "CLIMATE", "SPACE/GLOBAL", "C", "+2.05\u00b0C"),
-    ("NASA LAUNCHES BRIDGERNA AI MODEL", "HEALTH", "SPACE/GLOBAL", "R", "OPEN SOURCE"),
-    ("FARM OUTPUT +62%, 645M STILL HUNGRY", "CLIMATE", "SPACE/GLOBAL", "R", "645M HUNGRY"),
-    ("CYCLONE XAVIER RE-FORMS", "DISASTER", "OCEANIA", "R", "PACIFIC"),
-    ("SCOTUS SPLIT ON WEAPONS BANS", "LAW", "N. AMERICA", "C", "DIVIDED"),
-    ("COURT ALLOWS HASAN EXECUTION", "LAW", "N. AMERICA", "R", "SET FOR SATURDAY"),
-    ("2,500 BALLOTS FLIP OHIO RACE", "LAW", "N. AMERICA", "R", "2,500 BALLOTS"),
-    ("INDIA PASSES MAP BILLS 177-65", "LAW", "S. ASIA", "R", "177-65"),
-    ("BAD BUNNY TOPS WRAPPED 5TH TIME", "CULTURE", "SPACE/GLOBAL", "R", "5TH TIME"),
-    ("NEWCASTLE 2-1 MAN UTD  CHELSEA 2-1 PALACE", "SPORTS", "EUROPE", "R", "MW13 OVERNIGHT"),
-    ("DONCIC 45-12-11 AS LAKERS WIN", "SPORTS", "N. AMERICA", "R", "91ST TRIPLE-DOUBLE"),
-    ("CHINA TESTS SPACE WEAPON", "SPACE", "SPACE/GLOBAL", "R", "DETAILS SCARCE"),
-    ("PRABOWO OPENS NEW ASIA FORUM", "POLITICS", "SE ASIA", "C", "BALI 3-4 DEC"),
-    ("US TO DEFINE ULTRAPROCESSED FOODS", "HEALTH", "N. AMERICA", "R", "FIRST DEFINITION"),
+# Heroes: (no, headline, field, region, tag, deck1, deck2, why, outlet,
+#          badge, scene). Tag: C = CONFIRMED, R = REPORTED.
+HEROES = [
+    (1, "KYIV MALL STRIKE KILLS 4", "WAR", "EUROPE", "C",
+     "MORNING RAID: 4 DEAD AT THE OBOLON MALL.",
+     "FRIDAY IS A DAY OF MOURNING IN KYIV.",
+     "WHY IT MATTERS: ZELENSKYY PRESSES FOR INTERCEPTORS; "
+     "60 PATRIOTS AWAIT US APPROVAL.",
+     "BBC \u00b7 REUTERS", "4 KILLED", "kyiv"),
+    (2, "BITCOIN CRASHES TO 2-YEAR LOW", "CRYPTO", "SPACE/GLOBAL", "C",
+     "-11.94% TO $52,530 AS NSA + 8 TECH GIANTS WARN",
+     "AI THREATENS CURRENT ENCRYPTION.",
+     "WHY IT MATTERS: THE LOCKS ON BANKING, MESSAGING AND "
+     "CRYPTO WALLETS MAY NEED REPLACING.",
+     "INVESTOPEDIA \u00b7 AINANCE", "-11.94%", "bitcoin"),
+    (3, "GAZA STORM FLOODS 22,500 TENTS", "DISASTER", "MIDDLE EAST", "R",
+     "WINTER STORM FLOODS 67 TENT CAMPS;",
+     "A 5-YEAR-OLD BOY DROWNED.",
+     "WHY IT MATTERS: HOSPITALS WARN FUEL IS RUNNING OUT, "
+     "PUTTING PATIENTS' CARE AT RISK.",
+     "AL JAZEERA \u00b7 UN", "22,500", "gaza"),
+]
+
+# Medium cards: (no, big number/badge, headline, field, region, tag,
+#                 key number line, outlet)
+MEDIUM = [
+    (4, "181,000", "US JOBLESS CLAIMS FALL TO 181,000", "MARKETS",
+     "N. AMERICA", "C", "LOWEST SINCE 1969", "LABOR DEPT \u00b7 AP"),
+    (5, "AI CHIPS", "HUANG: NVIDIA CHIPS SMUGGLED TO CHINA", "TECH/AI",
+     "N. AMERICA", "C", "RECORDS BACK TO 2023", "AP \u00b7 REUTERS"),
+    (6, "8 FIRMS", "NSA + 8 TECH GIANTS: GO POST-QUANTUM", "TECH/AI",
+     "N. AMERICA", "C", "AI CRACKS OLD MATHS", "BBC \u00b7 NSA"),
+    (7, "SEA MINE", "TANKER HITS MINE LEAVING HORMUZ", "WAR",
+     "MIDDLE EAST", "C", "1 TANKER ABLAZE", "REUTERS"),
+    (8, "550\u2192850", "INDIA VOTES TO ENLARGE PARLIAMENT TO 850 SEATS",
+     "LAW", "S. ASIA", "C", "RAJYA SABHA 177-65", "PTI \u00b7 THE HINDU"),
+    (9, "3,228 KM", "EUROPA CLIPPER FLIES BY EARTH", "SPACE",
+     "SPACE/GLOBAL", "C", "20:14 UTC \u00b7 FLYBY DONE", "NASA \u00b7 AP"),
+    (10, "3,915", "NEPAL: 3,915 FLOOD-MISSING DECLARED DEAD", "DISASTER",
+     "S. ASIA", "C", "TOLL 5,366 \u00b7 3,292 + 623", "BBC \u00b7 AP"),
+    (11, "M5.3", "M5.3 QUAKE RATTLES AUSTRALIA'S COAST", "DISASTER",
+     "OCEANIA", "C", "OFF MACKAY \u00b7 NO TSUNAMI", "GEOSCIENCE AUS"),
+    (12, "EC 142", "BRAZIL ENACTS SECURITY AMENDMENT", "LAW",
+     "S. AMERICA", "C", "GANGS + MILITIAS TARGETED", "AG. BRASIL \u00b7 UPI"),
+    (13, "4 HURT", "HOUTHI DEBRIS HITS RIYADH TOWER", "WAR",
+     "MIDDLE EAST", "C", "FIRST FOR CENTRAL RIYADH", "AL JAZEERA"),
+]
+
+# One-liner briefs: (headline, field, region, tag, key number line or "").
+# Sport + culture sit at the end, as dessert. Number is the story number
+# (14-48); the renderer prefixes it.
+BRIEFS = [
+    ("PAPUA RIOTS TOLL RISES TO 10", "DISASTER", "SE ASIA", "C", ""),
+    ("EL NINO STRONGEST SINCE 1950S", "CLIMATE", "SPACE/GLOBAL", "C",
+     "TO MAR 2027"),
+    ("NOVEMBER +2.05\u00b0C: MONTHLY RECORD", "CLIMATE", "SPACE/GLOBAL", "C", ""),
+    ("60 PATRIOTS STILL AWAIT US OK", "WAR", "EUROPE", "C", ""),
+    ("EISENKOT BACK ON TRACK IN ISRAEL", "POLITICS", "MIDDLE EAST", "C",
+     "DEADLINE SUNDAY"),
+    ("GERMANY SUMMONS RUSSIAN ENVOY", "DIPLOMACY", "EUROPE", "C", ""),
+    ("DENMARK-FRANCE NUCLEAR PACT", "DIPLOMACY", "EUROPE", "C", ""),
+    ("NOBEL PEACE HEAD OUSTED", "POLITICS", "EUROPE", "C",
+     "FIRST IN 125 YEARS"),
+    ("SYRIA OK FOR US MILITARY AID", "POLITICS", "MIDDLE EAST", "C",
+     "PUBLISHED DEC 2"),
+    ("ABIY CLEARED TO BECOME PRESIDENT", "POLITICS", "AFRICA", "R", ""),
+    ("GONZALEZ RETURNS FROM EXILE", "POLITICS", "S. AMERICA", "R", ""),
+    ("GAZA HOSPITALS DAYS FROM EMPTY", "WAR", "MIDDLE EAST", "R", ""),
+    ("500 TROOPS FOR GAZA IN 60 DAYS", "WAR", "MIDDLE EAST", "R", ""),
+    ("DRONE HITS UN HOUSE IN DARFUR", "WAR", "AFRICA", "R", ""),
+    ("CHINA UNVEILS STEALTH FIGHTER", "WAR", "E. ASIA", "R",
+     "CREWED + UNCREWED"),
+    ("RUSSIA HITS 2 ARMS SHIPS", "WAR", "EUROPE", "R", ""),
+    ("SYRIA NAVY CHIEF KILLED IN SAUDI", "WAR", "MIDDLE EAST", "C",
+     "4 OFFICERS"),
+    ("NVIDIA LAWYER CONTRADICTED HUANG", "TECH/AI", "N. AMERICA", "C", ""),
+    ("SALESFORCE AI BET CRACKS", "TECH/AI", "N. AMERICA", "R", ""),
+    ("PERPLEXITY CATCHES AI HACKER", "TECH/AI", "N. AMERICA", "R", ""),
+    ("RCMP RAIDS N. KOREA LAPTOP FARM", "TECH/AI", "N. AMERICA", "R", ""),
+    ("CANADA EXPORT SYSTEM OFFLINE", "TECH/AI", "N. AMERICA", "R", ""),
+    ("NVIDIA CHIPS TRAINED IRAN SATELLITE AI", "TECH/AI", "E. ASIA", "R", ""),
+    ("US CUTS PAKISTANI BANK OFF DOLLARS", "POLITICS", "S. ASIA", "C", ""),
+    ("INDONESIA TO CUT STATE FIRMS 1,000 TO 70", "MARKETS", "SE ASIA", "C", ""),
+    ("RUPIAH 18,421 \u00b7 ANTAM GOLD 2,505,000", "MARKETS", "SE ASIA", "R", ""),
+    ("NASA LAUNCHES BRIDGERNA AI MODEL", "HEALTH", "SPACE/GLOBAL", "R", ""),
+    ("FARM OUTPUT +62%, 645M STILL HUNGRY", "CLIMATE", "SPACE/GLOBAL", "R", ""),
+    ("CYCLONE XAVIER RE-FORMS", "DISASTER", "OCEANIA", "R", ""),
+    ("SCOTUS SPLIT ON WEAPONS BANS", "LAW", "N. AMERICA", "C", ""),
+    ("COURT ALLOWS HASAN EXECUTION", "LAW", "N. AMERICA", "R",
+     "SET FOR SATURDAY"),
+    ("2,500 BALLOTS FLIP OHIO RACE", "LAW", "N. AMERICA", "R", ""),
+    ("BAD BUNNY TOPS WRAPPED 5TH TIME", "CULTURE", "SPACE/GLOBAL", "R", ""),
+    ("NEWCASTLE 2-1 MAN UTD \u00b7 CHELSEA 2-1 PALACE", "SPORTS", "EUROPE",
+     "R", ""),
+    ("DONCIC 45-12-11 AS LAKERS WIN", "SPORTS", "N. AMERICA", "R", ""),
 ]
 
 DATECHECK_L1 = ("EPSTEIN $35M DEAL - DEC 2  \u00b7  KALSHI SUIT - DEC 2  \u00b7  "
-                "PORT SHUAIBA ATTACK - 1 MAR 2026")
+                "SENATE EPSTEIN-FILES VOTE - DEC 2  \u00b7  PORT SHUAIBA - 1 MAR 2026")
 DATECHECK_L2 = ("PAPUA TOLL 10, NOT 37  \u00b7  KYIV MALL 4 DEAD (DAY TOTAL 6)  \u00b7  "
                 "BTC CLOSE $52,530 ONLY  \u00b7  SPORTS OVERNIGHT  \u00b7  "
                 "SYRIA AID ORDER PUBLISHED DEC 2")
@@ -553,36 +640,41 @@ FIELD_COLORS = {
 
 
 def draw_header():
-    fill_rect(0, 0, W, 5, RED)
-    text_center(10, "THE WORLD IN ONE IMAGE", 4, INK, bold=True)
-    hline(40, 984, 44, INK)
-    hline(40, 984, 46, INK)
-    text_center(52, "THURSDAY 3 DECEMBER 2026", 2, RED, bold=True)
-    text_center(68, "A TANKER BURNS IN HORMUZ  \u00b7  BITCOIN CRASHES  \u00b7  KYIV HIT",
-                1, INKSOFT, bold=True)
+    fill_rect(0, 0, W, 4, RED)
+    draw_text(12, 7, "THE WORLD IN ONE IMAGE", 1, INK, bold=True)
+    right = "48 STORIES \u00b7 10 REGIONS \u00b7 13 FIELDS"
+    draw_text(W - 12 - text_w(right, 1), 7, right, 1, INKSOFT)
+    text_center(16, "THURSDAY 3 DECEMBER 2026", 6, INK, bold=True)
+    text_center(62, "KYIV MALL HIT \u00b7 INDIA VOTES 850 SEATS \u00b7 BITCOIN CRASHES \u00b7 GAZA TENTS FLOOD",
+                1, RED, bold=True)
+    text_center(74, "THE DAY IN ONE SENTENCE: A MALL BURNS IN KYIV, BITCOIN CRASHES, AND NOVEMBER TOPS 2\u00b0C.",
+                1, INKSOFT)
 
 
-def draw_stats():
-    fill_rect(0, 78, W, 130, NAVY)
-    cw = W // len(STATS)
-    for i, (label, val, chg, chgc) in enumerate(STATS):
-        x0 = i * cw
+def draw_numbers():
+    fill_rect(0, 86, W, 134, NAVY)
+    draw_text(14, 98, "THURSDAY", 1, CREAMTX, bold=True)
+    draw_text(14, 110, "IN NUMBERS", 1, CREAMTX, bold=True)
+    vline(122, 90, 130, NAVY2)
+    cw = 150
+    for i, (num, cap, story) in enumerate(NUMBERS):
+        x0 = 124 + i * cw
         if i:
-            vline(x0, 84, 124, NAVY2)
-        text_center(84, label, 1, CREAMTX, x0=x0, x1=x0 + cw)
-        text_center(95, val, 2, CREAMTX, bold=True, x0=x0, x1=x0 + cw)
-        if chg:
-            text_center(113, chg, 1, chgc, bold=True, x0=x0, x1=x0 + cw)
+            vline(x0, 90, 130, NAVY2)
+        nw = text_w(num, 3)
+        end = draw_text(x0 + (cw - nw) // 2, 92, num, 3, CREAMTX, bold=True)
+        draw_super(end + 2, 92, story, GOLD)
+        text_center(118, cap, 1, CREAMTX, x0=x0, x1=x0 + cw)
 
 
 def draw_map_band():
-    # Map frame x 8..448 (440 wide) x y 148..312: near-square degrees
+    # Map frame x 8..448 (440 wide) x y 584..748: near-square degrees
     # (440/360 lon vs 164/150 lat) so continents keep their shape.
-    MX0, MX1, MY0, MY1 = 8, 448, 148, 312
+    MX0, MX1, MY0, MY1 = 8, 448, 584, 748
     MW, MH = MX1 - MX0, MY1 - MY0
     # band headers
-    draw_text(12, 134, "THE WORLD", 1, INK, bold=True)
-    draw_text(464, 134, "10 REGIONS", 1, INK, bold=True)
+    draw_text(12, 568, "WHERE IT HAPPENED", 1, INK, bold=True)
+    draw_text(464, 568, "10 REGIONS", 1, INK, bold=True)
     # map frame
     fill_rect(MX0, MY0, MX1, MY1, PAPER2)
     for x in range(MX0, MX1 + 1):
@@ -596,18 +688,16 @@ def draw_map_band():
             lon = (gx - MX0) / float(MW) * 360.0 - 180.0
             if on_land(lon, lat):
                 fill_rect(gx, gy, gx + 2, gy + 2, DOTC)
-    # pins, numbered by legend order (terrestrial regions only)
-    for idx, (name, count, ll) in enumerate(REGIONS):
-        if ll is None:
-            continue
-        lon, lat = ll
+    # pins, numbered by story number (drawn stories with a place only)
+    for no, lon, lat in PINS:
         cx = int(MX0 + (lon + 180) / 360.0 * MW)
         cy = int(MY0 + (90 - lat) / 150.0 * MH)
-        c = REGION_COLORS[name]
         ring(cx, cy, 7, PAPER)
-        disc(cx, cy, 6, c)
-        draw_text(cx - 2, cy - 3, str(idx + 1), 1, CREAMTX, bold=True)
-    # region legend rows, two columns of five
+        disc(cx, cy, 6, RED)
+        lab = str(no)
+        draw_text(cx - text_w(lab, 1) // 2, cy - 3, lab, 1, CREAMTX, bold=True)
+    # region legend rows, two columns of five (plain colour dots, no numbers:
+    # numbers on the map are story numbers, not region numbers)
     for col in (0, 1):
         lx = 464 if col == 0 else 744
         rx = 724 if col == 0 else 1016
@@ -615,7 +705,7 @@ def draw_map_band():
             idx = col * 5 + i
             name, count, ll = REGIONS[idx]
             c = REGION_COLORS[name]
-            y = 148 + i * 32
+            y = 584 + i * 32
             if ll is None:
                 # star marker for Space/Global
                 disc(lx + 8, y + 16, 2, c)
@@ -623,98 +713,225 @@ def draw_map_band():
                 line(lx + 2, y + 16, lx + 14, y + 16, c)
             else:
                 disc(lx + 8, y + 16, 6, c)
-                draw_text(lx + 6, y + 13, str(idx + 1), 1, CREAMTX, bold=True)
             draw_text(lx + 22, y + 13, name, 1, INK, bold=True)
             cnt = "%d %s" % (count, "STORY" if count == 1 else "STORIES")
             draw_text(rx - text_w(cnt, 1), y + 13, cnt, 1, INKSOFT)
+    draw_text(12, 752, "PINS = STORY NOS. \u00b7 2 + 9 ARE GLOBAL / SPACE", 1, INKSOFT)
 
 
 def draw_utc():
     for x in range(60, 1005):
-        px(x, 340, INK)
-        px(x, 341, INK)
-    for i, (h, label) in enumerate(UTC_EVENTS):
+        px(x, 152, INK)
+        px(x, 153, INK)
+    for i, (h, label, story) in enumerate(UTC_EVENTS):
         x = int(60 + h / 24.0 * 944)
-        vline(x, 334, 347, INK)
+        vline(x, 146, 159, INK)
         w = text_w(label, 1)
         lx = max(8, min(W - 8 - w, x - w // 2))
-        ly = 324 if i % 2 == 0 else 349
-        draw_text(lx, ly, label, 1, INK)
-    draw_text(12, 349, "3 DECEMBER IN UTC", 1, INK, bold=True)
+        ly = 140 if i % 2 == 0 else 160
+        end = draw_text(lx, ly, label, 1, INK)
+        draw_super(end + 1, ly, story, RED)
+    draw_text(12, 160, "THE DAY IN UTC", 1, INK, bold=True)
 
 
-def draw_field_legend():
-    draw_text(12, 366, "48 STORIES", 2, RED, bold=True)
-    parts = []
-    for name, count in FIELDS:
-        parts.append("%s %d" % (name, count))
-    legend = " \u00b7 ".join(parts)
-    draw_text(138, 369, legend, 1, INKSOFT)
-    hline(12, 1012, 384, INK)
+# ------------------------------------------------------- hero scenes (own work)
+# Each scene draws inside (x0, y0, w, h); the badge is drawn by draw_heroes.
+HERO_PLACE = {1: "KYIV \u00b7 UKRAINE", 2: "GLOBAL", 3: "GAZA"}
 
 
-def draw_grid():
-    y0 = 388
-    for r in range(12):
-        for c in range(4):
-            n = r * 4 + c
-            if n >= len(STORIES):
-                break
-            headline, field, region, tag, num = STORIES[n]
-            x0 = c * 256
-            ry = y0 + r * 42
-            fc = FIELD_COLORS[field]
-            tx = x0 + 6
-            # numbered badge for the top 12
-            if n < 12:
-                fill_rect(tx, ry + 3, tx + 13, ry + 16, RED)
-                lab = str(n + 1)
-                draw_text(tx + (13 - text_w(lab, 1)) // 2, ry + 6, lab, 1,
-                          CREAMTX, bold=True)
-                tx += 18
-            draw_text(tx, ry + 6, field, 1, fc, bold=True)
-            tagword = "CONFIRMED" if tag == "C" else "REPORTED"
-            tagc = CONF if tag == "C" else REPC
-            draw_text(x0 + 250 - text_w(tagword, 1), ry + 6, tagword, 1, tagc)
-            # pictogram + headline (2 lines max)
-            draw_icon(field, x0 + 6, ry + 17, fc)
-            lines = wrap(headline, 36)[:2]
-            for li, ln in enumerate(lines):
-                draw_text(x0 + 24, ry + 17 + li * 10, ln, 1, INK)
-            draw_text(x0 + 24, ry + 37, num, 1, RED, bold=True)
-    for gx in (256, 512, 768):
-        vline(gx, 388, 892, HAIR)
-    for gy in range(388, 893, 42):
-        hline(0, W, gy, HAIR)
+def scene_kyiv(x0, y0, w, h):
+    fill_rect(x0, y0, x0 + w, y0 + h, (176, 208, 224))
+    gy = y0 + h - 14
+    # distant skyline
+    for (bx, bw, bh) in ((0, 34, 22), (40, 26, 32), (72, 30, 18),
+                         (108, 28, 26), (142, 30, 20), (176, 26, 30),
+                         (208, 30, 18), (244, 28, 24), (278, 30, 22)):
+        fill_rect(x0 + bx, gy - bh, x0 + bx + bw, gy, (120, 128, 138))
+    fill_rect(x0, gy, x0 + w, y0 + h, (96, 92, 86))
+    # shopping mall
+    mx, my, mw, mh = x0 + 18, gy - 44, 150, 44
+    fill_rect(mx, my, mx + mw, my + mh, (238, 236, 228))
+    fill_rect(mx, my, mx + mw, my + 8, NAVY)
+    draw_text(mx + 8, my + 1, "SHOPPING MALL", 1, CREAMTX, bold=True)
+    for wx in range(mx + 8, mx + mw - 10, 16):
+        fill_rect(wx, my + 14, wx + 10, my + 24, (140, 170, 200))
+        fill_rect(wx, my + 28, wx + 10, my + 38, (140, 170, 200))
+    # incoming missile, dashed, top-right to the mall roof
+    x1, y1 = x0 + w - 14, y0 + 6
+    x2, y2 = mx + 120, my + 2
+    steps = 14
+    for i in range(steps):
+        if i % 2 == 0:
+            t0 = i / float(steps); t1 = (i + 1) / float(steps)
+            line(int(x1 + (x2 - x1) * t0), int(y1 + (y2 - y1) * t0),
+                 int(x1 + (x2 - x1) * t1), int(y1 + (y2 - y1) * t1), INK)
+    # explosion at impact + smoke
+    disc(x2, y2, 12, ORANGE)
+    disc(x2, y2, 8, RED)
+    disc(x2, y2, 4, GOLD)
+    for (dx, dy) in ((0, -16), (11, -11), (16, 0), (11, 11),
+                     (0, 16), (-11, 11), (-16, 0), (-11, -11)):
+        line(x2, y2, x2 + dx, y2 + dy, ORANGE)
+    disc(x0 + 150, y0 + 18, 7, (110, 110, 112))
+    disc(x0 + 164, y0 + 12, 5, (140, 140, 142))
+    disc(x0 + 138, y0 + 16, 5, (130, 130, 132))
+
+
+def scene_bitcoin(x0, y0, w, h):
+    fill_rect(x0, y0, x0 + w, y0 + h, NAVY)
+    # padlock, top-left
+    px0, py0 = x0 + 16, y0 + 10
+    ring(px0 + 16, py0 + 12, 11, GOLD)
+    fill_rect(px0 + 5, py0 + 12, px0 + 27, py0 + 26, NAVY)
+    fill_rect(px0, py0 + 12, px0 + 32, py0 + 38, GOLD)
+    disc(px0 + 16, py0 + 20, 3, NAVY)
+    vline(px0 + 16, py0 + 20, py0 + 30, NAVY)
+    # falling bars + red trend line
+    bars = [58, 50, 54, 42, 46, 34, 38, 26, 28, 16]
+    for i, v in enumerate(bars):
+        bx = x0 + 64 + i * 25
+        col = (150, 170, 200) if i % 2 == 0 else DNC
+        fill_rect(bx, y0 + h - 10 - v, bx + 20, y0 + h - 10, col)
+    line(x0 + 70, y0 + 14, x0 + w - 14, y0 + h - 22, DNC)
+
+
+def scene_gaza(x0, y0, w, h):
+    fill_rect(x0, y0, x0 + w, y0 + h, (150, 168, 182))
+    # rain streaks
+    for i in range(24):
+        rx = x0 + 8 + (i * 37) % (w - 16)
+        ry = y0 + 4 + (i * 23) % (h - 40)
+        line(rx, ry, rx - 4, ry + 10, (230, 236, 240))
+    gy = y0 + h - 16
+    fill_rect(x0, gy, x0 + w, y0 + h, (120, 104, 78))
+    ellipse(x0 + w // 2, y0 + h - 8, 60, 5, (170, 190, 205))
+    # tents
+    for (tx, tw, th) in ((x0 + 16, 46, 44), (x0 + 110, 52, 50),
+                         (x0 + 210, 44, 40)):
+        fill_poly([(tx, gy), (tx + tw // 2, gy - th), (tx + tw, gy)],
+                  (214, 200, 160))
+        line(tx, gy, tx + tw // 2, gy - th, (90, 80, 60))
+        line(tx + tw // 2, gy - th, tx + tw, gy, (90, 80, 60))
+        fill_poly([(tx + tw // 2 - 5, gy), (tx + tw // 2, gy - 12),
+                   (tx + tw // 2 + 5, gy)], (90, 80, 60))
+
+
+SCENES = {"kyiv": scene_kyiv, "bitcoin": scene_bitcoin, "gaza": scene_gaza}
+
+
+def draw_heroes():
+    for i, (no, headline, field, region, tag, d1, d2, why, outlet, badge, scene) in enumerate(HEROES):
+        x0 = 8 + i * 340
+        x1 = x0 + 328
+        # drawn scene, 86 tall
+        SCENES[scene](x0, 170, 328, 86)
+        # badge, top-right of the scene
+        bw = text_w(badge, 2) + 12
+        fill_rect(x1 - bw, 174, x1, 194, RED)
+        draw_text(x1 - bw + 6, 179, badge, 2, CREAMTX, bold=True)
+        # meta line: number chip + place + field, tag right-aligned
+        fill_rect(x0 + 6, 262, x0 + 20, 276, RED)
+        lab = str(no)
+        draw_text(x0 + 6 + (14 - text_w(lab, 1)) // 2, 265, lab, 1, CREAMTX, bold=True)
+        meta = "%s \u00b7 %s" % (HERO_PLACE[no], field)
+        draw_text(x0 + 26, 265, meta, 1, FIELD_COLORS[field], bold=True)
+        tagword = "CONFIRMED" if tag == "C" else "REPORTED"
+        tagc = CONF if tag == "C" else REPC
+        draw_text(x1 - text_w(tagword, 1), 265, tagword, 1, tagc)
+        # headline, up to 2 lines at scale 2
+        lines = wrap(headline, 26)[:2]
+        for li, ln in enumerate(lines):
+            draw_text(x0 + 6, 278 + li * 14, ln, 2, INK, bold=True)
+        # deck, 2 lines
+        draw_text(x0 + 6, 308, d1, 1, INK)
+        draw_text(x0 + 6, 317, d2, 1, INK)
+        # why it matters, 2 lines, red prefix on the first
+        why_lines = wrap(why, 52)
+        for li, ln in enumerate(why_lines[:2]):
+            if li == 0:
+                end = draw_text(x0 + 6, 330, "WHY IT MATTERS:", 1, RED, bold=True)
+                rest = ln[len("WHY IT MATTERS:"):].strip()
+                draw_text(end + 6, 330, rest, 1, INK)
+            else:
+                draw_text(x0 + 6, 339, ln, 1, INK)
+        # outlet
+        draw_text(x0 + 6, 352, outlet, 1, INKSOFT)
+    hline(0, W, 368, HAIR)
+
+
+def draw_medium():
+    for idx, (no, big, headline, field, region, tag, num, outlet) in enumerate(MEDIUM):
+        col, row = idx % 5, idx // 5
+        x0 = col * 206
+        y0 = 372 + row * 96
+        fc = FIELD_COLORS[field]
+        draw_icon(field, x0 + 6, y0 + 6, fc)
+        draw_text(x0 + 26, y0 + 8, big, 2, INK, bold=True)
+        draw_text(x0 + 6, y0 + 28, field, 1, fc, bold=True)
+        tagword = "CONFIRMED" if tag == "C" else "REPORTED"
+        tagc = CONF if tag == "C" else REPC
+        draw_text(x0 + 200 - text_w(tagword, 1) - 6, y0 + 28, tagword, 1, tagc)
+        lines = wrap(headline, 31)[:2]
+        for li, ln in enumerate(lines):
+            draw_text(x0 + 6, y0 + 40 + li * 9, ln, 1, INK)
+        draw_text(x0 + 6, y0 + 62, num, 1, RED, bold=True)
+        draw_text(x0 + 6, y0 + 74, outlet, 1, INKSOFT)
+    for gx in (203, 409, 615, 821):
+        vline(gx, 372, 564, HAIR)
+    hline(0, W, 465, HAIR)
+
+
+def draw_fields_line():
+    parts = ["%s %d" % (name, count) for name, count in FIELDS]
+    line = "FIELDS: " + " \u00b7 ".join(parts)
+    draw_text(12, 766, line, 1, INKSOFT)
+
+
+def draw_briefs():
+    draw_text(12, 780, "ALSO ON THURSDAY 3 DECEMBER \u00b7 35 MORE STORIES", 1, INK, bold=True)
+    for i, (headline, field, region, tag, num) in enumerate(BRIEFS):
+        no = 14 + i
+        col, row = i // 12, i % 12
+        x0 = 12 + col * 336
+        y = 794 + row * 12
+        draw_text(x0, y, str(no), 1, RED, bold=True)
+        hx = x0 + text_w(str(no) + " ", 1)
+        end = draw_text(hx, y, headline, 1, INK)
+        if num:
+            total = len(str(no)) + 1 + len(headline) + 3 + len(num)
+            if total <= 54:
+                draw_text(end + 6, y, "\u00b7 " + num, 1, RED, bold=True)
 
 
 def draw_datecheck():
-    fill_rect(0, 896, W, 954, DCBG)
-    draw_text(12, 902, "DATE CHECK  -  WHAT IS NOT 3 DECEMBER", 1, RED, bold=True)
-    draw_text(12, 916, DATECHECK_L1, 1, INK)
-    draw_text(12, 930, DATECHECK_L2, 1, INK)
+    fill_rect(0, 938, W, 978, DCBG)
+    draw_text(12, 944, "DATE CHECK  -  WHAT IS NOT 3 DECEMBER", 1, RED, bold=True)
+    draw_text(12, 956, DATECHECK_L1, 1, INK)
+    draw_text(12, 968, DATECHECK_L2, 1, INK)
 
 
 def draw_footer():
-    hline(12, 1012, 960, INK)
-    draw_text(12, 968, SOURCES, 1, INKSOFT)
-    draw_text(12, 982,
-              "48 STORIES  \u00b7  10 REGIONS  \u00b7  13 FIELDS  \u00b7  "
-              "23 CONFIRMED  \u00b7  25 REPORTED  \u00b7  "
+    hline(12, 1012, 982, INK)
+    draw_text(12, 986, MARKETS_LINE, 1, INKSOFT)
+    draw_text(12, 998, SOURCES, 1, INKSOFT)
+    draw_text(12, 1010,
+              "48 STORIES \u00b7 10 REGIONS \u00b7 13 FIELDS \u00b7 "
+              "26 CONFIRMED \u00b7 22 REPORTED \u00b7 "
               "ALL NUMBERS AS REPORTED 3 DEC 2026", 1, INK, bold=True)
-    draw_text(12, 996,
-              "EVERY SCENE DRAWN IN PURE PYTHON  \u00b7  NO PHOTOS  \u00b7  "
-              "STDLIB ONLY  \u00b7  DETERMINISTIC", 1, INKSOFT)
+    right = "EVERY SCENE DRAWN IN PURE PYTHON \u00b7 NO PHOTOS \u00b7 STDLIB ONLY"
+    draw_text(W - 12 - text_w(right, 1), 1010, right, 1, INKSOFT)
 
 
 def main():
     fill_rect(0, 0, W, H, PAPER)
     draw_header()
-    draw_stats()
-    draw_map_band()
+    draw_numbers()
     draw_utc()
-    draw_field_legend()
-    draw_grid()
+    draw_heroes()
+    draw_medium()
+    draw_map_band()
+    draw_fields_line()
+    draw_briefs()
     draw_datecheck()
     draw_footer()
     out = os.environ.get("MAKEFUN_OUTPUT_DIR", "/output")
