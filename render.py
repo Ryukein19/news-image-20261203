@@ -235,6 +235,17 @@ FIELD_COLORS = {
     "Sports": GREEN,
 }
 
+# v8f: card-border colours by field -- one system, distinct from the
+# meta-text colours above (e.g. Markets is GOLD text but a GREEN
+# border; Tech/AI is SLATE text but a BLUE border), harmonious with
+# the tinted bands.
+BORDER_COLORS = {
+    "War": RED, "Politics": NAVY, "Diplomacy": TEAL,
+    "Tech/AI": (46, 90, 160), "Markets": GREEN, "Crypto": GOLD,
+    "Climate": (34, 120, 90), "Disaster": TEAL, "Space": (52, 68, 150),
+    "Health": TEAL, "Law": PURPLE, "Culture": PURPLE, "Sports": GREEN,
+}
+
 # Heroes: (no, headline, field, region, tag, deck1, deck2, why, outlet,
 #          badge, scene). Tag: C = CONFIRMED, R = REPORTED.
 HEROES = [
@@ -371,16 +382,21 @@ def draw_header(d):
     right = "48 stories \u00b7 10 regions \u00b7 13 fields"
     d.text((W - 12 - tw(right, sans(11)), 8), right, font=sans(11),
            fill=INKSOFT)
-    mast = serif(58, bold=True)
+    mast = serif(50, bold=True)
     mast = fit("Thursday 3 December 2026", mast, 1000, 44, SERIF, wght=800)
     d.text(((W - tw("Thursday 3 December 2026", mast)) // 2, 8),
            "Thursday 3 December 2026", font=mast, fill=INK)
-    d.text((W // 2, 84), "Kyiv mall hit \u00b7 India votes 850 seats \u00b7 "
+    d.text((W // 2, 74), "Kyiv mall hit \u00b7 India votes 850 seats \u00b7 "
            "Bitcoin crashes \u00b7 Gaza tents flood",
            font=sans(13, bold=True), fill=RED, anchor="ma")
-    d.text((W // 2, 98), "The day in one sentence: a mall burns in Kyiv, "
+    d.text((W // 2, 89), "The day in one sentence: a mall burns in Kyiv, "
            "Bitcoin crashes, and November tops 2\u00b0C.",
            font=sans(11), fill=INKSOFT, anchor="ma")
+    # v8f: region breakdown moved up from the footer -- one slim
+    # centred line under the subhead, 9px INKSOFT on the sky tint.
+    regions = " · ".join("%s %d" % (name, count) for name, count in REGIONS)
+    d.text((W // 2, 101), regions, font=sans(9), fill=INKSOFT,
+           anchor="ma")
 
 
 def stat_num_width(num, f):
@@ -454,6 +470,66 @@ def draw_utc(d):
     d.text((12, 182), "The day in UTC", font=sans(11, bold=True), fill=INK)
 
 
+MARKET_TIMES = ["3 Dec 2026 · 23:59 UTC", "3 Dec 2026 · 18:30 UTC",
+                "3 Dec 2026 · 19:30 UTC"]
+MARKET_TINTS = [(250, 238, 205), (248, 232, 200), (224, 234, 240)]
+
+
+def _star(d, x, y, r, fill):
+    d.polygon([(x, y - r), (x + 2, y - 2), (x + r, y), (x + 2, y + 2),
+               (x, y + r), (x - 2, y + 2), (x - r, y), (x - 2, y - 2)],
+              fill=fill)
+
+
+def draw_market_art(d, i, cx0):
+    """v8f: a lively illustration in the right half of each Markets
+    close cell (x cx0+134..cx0+200, y 700..782). Numbers and text are
+    untouched -- art stays right of x cx0+130, clear of the value
+    (ends <= cx0+126) and the timestamp (ends <= cx0+115)."""
+    d.rectangle([cx0 + 130, 698, cx0 + 204, 786], fill=MARKET_TINTS[i])
+    if i == 0:
+        # Bitcoin: big gold coin + B, speed dashes, red down-arrow.
+        ccx, ccy, r = cx0 + 166, 733, 24
+        d.ellipse([ccx - r, ccy - r, ccx + r, ccy + r], fill=GOLD)
+        d.ellipse([ccx - 18, ccy - 18, ccx + 18, ccy + 18],
+                  outline=(146, 108, 20), width=2)
+        bf = sans(28, bold=True)
+        d.text((ccx - tw("B", bf) // 2, ccy - 14), "B", font=bf, fill=NAVY)
+        for (ax0, ay0, ax1, ay1) in ((192, 705, 200, 709),
+                                     (191, 713, 199, 717),
+                                     (193, 721, 200, 724)):
+            d.line([(cx0 + ax0, ay0), (cx0 + ax1, ay1)], fill=GOLD, width=2)
+        d.line([(cx0 + 192, 756), (cx0 + 192, 766)], fill=RED, width=3)
+        d.polygon([(cx0 + 186, 766), (cx0 + 198, 766), (cx0 + 192, 776)],
+                  fill=RED)
+    elif i == 1:
+        # Gold: pyramid stack of gold bars + sparkles.
+        def bar(bx, top):
+            d.polygon([(bx - 17, top + 18), (bx - 13, top), (bx + 13, top),
+                       (bx + 17, top + 18)], fill=GOLD,
+                      outline=(146, 108, 20))
+        bar(cx0 + 150, 750)
+        bar(cx0 + 184, 750)
+        bar(cx0 + 167, 730)
+        _star(d, cx0 + 140, 714, 5, (250, 220, 120))
+        _star(d, cx0 + 195, 718, 4, (250, 220, 120))
+        d.line([(cx0 + 167, 704), (cx0 + 167, 712)], fill=GOLD, width=2)
+        d.line([(cx0 + 182, 716), (cx0 + 188, 710)], fill=GOLD, width=2)
+    else:
+        # Brent: oil barrel + bands, falling drip, wave lines.
+        d.rectangle([cx0 + 146, 716, cx0 + 188, 768], fill=(38, 84, 78))
+        d.ellipse([cx0 + 146, 710, cx0 + 188, 722], fill=(24, 60, 56))
+        d.rectangle([cx0 + 146, 734, cx0 + 188, 738], fill=(120, 165, 158))
+        d.rectangle([cx0 + 146, 752, cx0 + 188, 756], fill=(120, 165, 158))
+        d.polygon([(cx0 + 163, 774), (cx0 + 171, 774), (cx0 + 167, 766)],
+                  fill=(24, 60, 56))
+        d.ellipse([cx0 + 163, 772, cx0 + 171, 780], fill=(24, 60, 56))
+        d.line([(cx0 + 136, 778), (cx0 + 142, 773), (cx0 + 148, 778)],
+               fill=TEAL, width=2)
+        d.line([(cx0 + 186, 778), (cx0 + 192, 773), (cx0 + 198, 778)],
+               fill=TEAL, width=2)
+
+
 def draw_map_band(d):
     """v8 map: flat continent silhouettes in ONE soft sage colour on
     the pale sea tint -- no dot grid, no clutter. Pins = story nos.
@@ -486,10 +562,13 @@ def draw_map_band(d):
         cx0 = 380 + i * 212
         d.rectangle([cx0, 692, cx0 + 204, 786], fill=CARD)
         d.rectangle([cx0, 692, cx0 + 204, 696], fill=NAVY)
+        draw_market_art(d, i, cx0)
         d.text((cx0 + 12, 704), label, font=sans(11, bold=True),
                fill=INKSOFT)
         d.text((cx0 + 12, 720), value, font=sans(24, bold=True), fill=INK)
         d.text((cx0 + 12, 754), change, font=sans(13, bold=True), fill=cc)
+        d.text((cx0 + 12, 770), MARKET_TIMES[i], font=sans(9),
+               fill=INKSOFT)
 
 # ------------------------------------------------------- hero scenes (v8)
 # Bigger canvas (328x96, was 76) and bolder, livelier art: flames,
@@ -608,8 +687,10 @@ def draw_heroes(d):
         SCENES[scene](d, x0, 196, 328, 96)
         bf = sans(16, bold=True)
         bw = int(tw(badge, bf)) + 14
-        d.rectangle([x1 - bw, 200, x1, 220], fill=RED)
-        d.text((x1 - bw + 7, 203), badge, font=bf, fill=CREAMTX)
+        # v8f: badge sits 6px in from the card edge so the field
+        # border (right stroke x1-2..x1) clears it entirely.
+        d.rectangle([x1 - bw - 6, 200, x1 - 6, 220], fill=RED)
+        d.text((x1 - bw + 1, 203), badge, font=bf, fill=CREAMTX)
         d.rectangle([x0 + 6, 299, x0 + 20, 313], fill=RED)
         lab = str(no)
         lf = sans(11, bold=True)
@@ -621,7 +702,9 @@ def draw_heroes(d):
                fill=FIELD_COLORS[field])
         tagword = "Confirmed" if tag == "C" else "Reported"
         tagc = CONF if tag == "C" else REPC
-        d.text((x1 - tw(tagword, sans(11)), 300), tagword, font=sans(11),
+        # v8f: tag sits 6px in from the card edge so the field border
+        # (right stroke x1-2..x1) clears its final glyph.
+        d.text((x1 - 6 - tw(tagword, sans(11)), 300), tagword, font=sans(11),
                fill=tagc)
         hf = serif(22, bold=True)
         lines = wrap_px(headline, hf, 316)[:2]
@@ -638,6 +721,15 @@ def draw_heroes(d):
         d.text((x0 + 6 + tw(pre, sans(11, bold=True)), 386),
                why_lines[0][len(pre):], font=sans(11), fill=INK)
         d.text((x0 + 6, 397), outlet, font=sans(11), fill=INKSOFT)
+        # v8f: coloured border by field, 3px, drawn last so it frames
+        # the scene + text. Top starts at y197, one row clear of the
+        # UTC strip text (bbox bottom 196); left/right strokes sit on
+        # the scene's outer edge (background only); right stroke
+        # clears the tag word (ink ends x1-7) and the badge text,
+        # framing only the badge's red edge; bottom sits on the band
+        # seam, 1px clear of the outlet descenders (ink ends y411).
+        d.rectangle([x0, 197, x1, 414], outline=BORDER_COLORS[field],
+                    width=3)
 
 # ---------------------------------------------- medium mini-scenes (v8)
 # Drawn native at 194x48 (v7 squeezed a 36px authoring to 28px) --
@@ -925,6 +1017,12 @@ def draw_medium(d):
             d.text((x0 + 6 + nw + (gap - tw(dot, of)) // 2, y0 + 116),
                    dot, font=of, fill=INKSOFT)
         d.text((x0 + 200 - ow - 6, y0 + 116), outlet, font=of, fill=INKSOFT)
+        # v8f: coloured border by field, 2px. Bottom edge sits one row
+        # below the card so the stroke clears the num/outlet
+        # descenders (glyph ink ends y0+126); top/left/right clear the
+        # scene, badge and tag by 1px.
+        d.rectangle([x0 + 3, y0 + 2, x0 + 203, y0 + 128],
+                    outline=BORDER_COLORS[field], width=2)
 
 
 def draw_briefs(d):
@@ -962,20 +1060,17 @@ def draw_footer(d):
     strip (three tight 9px lines, no block, no panel) so the map and
     cards keep their space. Per-story outlets on every card carry the
     sourcing now, so the aggregate SOURCES line is dropped."""
-    regions = "10 regions: " + " \u00b7 ".join(
-        "%s %d" % (name, count) for name, count in REGIONS)
-    d.text((12, 991), regions, font=sans(9), fill=INKSOFT)
     fields = "Fields: " + " \u00b7 ".join(
         "%s %d" % (name, count) for name, count in FIELDS)
     fields += ("   \u00b7   Tags: Confirmed = multi-source \u00b7 "
                "Reported = single-source")
-    d.text((12, 1001), fields, font=sans(9), fill=INKSOFT)
+    d.text((12, 991), fields, font=sans(9), fill=INKSOFT)
     left = ("48 stories \u00b7 10 regions \u00b7 13 fields \u00b7 "
             "26 confirmed \u00b7 22 reported \u00b7 "
             "All numbers as reported 3 Dec 2026")
-    d.text((12, 1011), left, font=sans(9, bold=True), fill=INK)
+    d.text((12, 1001), left, font=sans(9, bold=True), fill=INK)
     right = "Every scene drawn in Python \u00b7 No photos \u00b7 PIL + OFL fonts"
-    d.text((W - 12 - tw(right, sans(9)), 1011), right, font=sans(9),
+    d.text((W - 12 - tw(right, sans(9)), 1001), right, font=sans(9),
            fill=INKSOFT)
 
 
